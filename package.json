@@ -1,0 +1,36 @@
+{
+  "name": "virtual-hall",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server/index.js",
+    "build": "vite build",
+    "start": "NODE_ENV=production node server/index.js",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "playwright test",
+    "format": "prettier --write src server shared tests config *.js *.html package.json README.md"
+  },
+  "dependencies": {
+    "@zoom/meetingsdk": "6.2.0",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "jose": "^6.1.2",
+    "lucide-react": "^0.468.0",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "three": "^0.181.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "prettier": "^3.10.3",
+    "vite": "^6.4.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

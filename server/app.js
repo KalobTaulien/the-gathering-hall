@@ -1,0 +1,273 @@
+import express from 'express';
+import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { Server } from 'socket.io';
+import { rateLimit } from 'express-rate-limit';
+import { SignJWT } from 'jose';
+import { publicMeeting } from './config.js';
+import { roomAt, chairPosition } from '../shared/layout.js';
+
+export function createHallServer(config, env = process.env) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '8kb' }));
+  app.use((req, res, next) => {
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    next();
+  });
+  const httpServer = createServer(app);
+  const io = new Server(httpServer, {
+    maxHttpBufferSize: 100_000,
+    allowRequest: (req, callback) => {
+      const origin = req.headers.origin;
+      const allowed =
+        env.APP_ORIGIN || `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host}`;
+      callback(null, !origin || origin === allowed);
+    },
+  });
+  const guests = new Map();
+  const requestGuest = (req) =>
+    [...guests.values()].find((guest) => guest.sessionToken === req.get('X-Session-Token'));
+  const getMeeting = (id) => config.meetings.find((m) => m.id === id);
+  const member = (guest) => ({
+    id: guest.id,
+    name: guest.name,
+    roomId: guest.roomId,
+    muted: guest.muted,
+    voice: guest.voice,
+    seat: guest.seat,
+    position: guest.position,
+  });
+  const membersOf = (roomId) => [...guests.values()].filter((g) => g.roomId === roomId).map(member);
+  const directory = () => config.meetings.map((m) => publicMeeting(m, membersOf(m.id)));
+  const publish = () =>
+    io.emit('presence', { meetings: directory(), guests: [...guests.values()].map(member) });
+  const leaveVoice = (guest) => {
+    if (guest.voice && guest.roomId) io.to(guest.roomId).emit('voice:left', { id: guest.id });
+    guest.voice = false;
+    guest.muted = true;
+  };
+
+  app.get('/api/config', (req, res) =>
+    res.json({
+      hallName: config.hallName,
+      meetings: directory(),
+      zoomConfigured: Boolean(env.ZOOM_CLIENT_ID && env.ZOOM_CLIENT_SECRET),
+    }),
+  );
+  app.get('/api/health', (req, res) => res.json({ ok: true }));
+  app.get('/api/rtc-config', rateLimit({ windowMs: 60_000, limit: 60 }), (req, res) => {
+    if (!requestGuest(req)) return res.status(401).json({ error: 'Enter the hall first.' });
+    const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+    if (env.TURN_URL)
+      iceServers.push({
+        urls: env.TURN_URL.split(','),
+        username: env.TURN_USERNAME,
+        credential: env.TURN_CREDENTIAL,
+      });
+    res
+      .set('Cache-Control', 'no-store')
+      .json({ iceServers, turnConfigured: Boolean(env.TURN_URL) });
+  });
+  app.post('/api/zoom/signature', rateLimit({ windowMs: 60_000, limit: 15 }), async (req, res) => {
+    const guest = requestGuest(req);
+    const meeting = getMeeting(req.body.meetingId);
+    if (!guest || !meeting || guest.roomId !== meeting.id)
+      return res.status(403).json({ error: 'Enter this meeting room first.' });
+    if (!meeting.zoomId) return res.status(400).json({ error: 'This room uses hall audio.' });
+    if (meeting.demo)
+      return res.status(409).json({
+        error:
+          'This is an example room. Add a real Zoom ID and set demo to false in config/meetings.json.',
+      });
+    if (!env.ZOOM_CLIENT_ID || !env.ZOOM_CLIENT_SECRET)
+      return res.status(503).json({
+        error:
+          'The host needs to configure Zoom Meeting SDK credentials. You can open the meeting in Zoom instead.',
+      });
+    try {
+      const iat = Math.floor(Date.now() / 1000) - 30;
+      const exp = iat + 7200;
+      const signature = await new SignJWT({
+        appKey: env.ZOOM_CLIENT_ID,
+        mn: meeting.zoomId,
+        role: 0,
+        tokenExp: exp,
+      })
+        .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+        .setIssuedAt(iat)
+        .setExpirationTime(exp)
+        .sign(new TextEncoder().encode(env.ZOOM_CLIENT_SECRET));
+      res
+        .set('Cache-Control', 'no-store')
+        .json({ signature, meetingNumber: meeting.zoomId, password: meeting.zoomPassword || '' });
+    } catch {
+      res.status(500).json({ error: 'Unable to prepare the Zoom meeting.' });
+    }
+  });
+
+  io.on('connection', (socket) => {
+    let lastPosition = 0,
+      windowStart = Date.now(),
+      messages = 0;
+    socket.use((packet, next) => {
+      if (Date.now() - windowStart > 1000) {
+        windowStart = Date.now();
+        messages = 0;
+      }
+      if (++messages > 100) return socket.disconnect(true);
+      next();
+    });
+    socket.on('hall:enter', (data, ack = () => {}) => {
+      ack = typeof ack === 'function' ? ack : () => {};
+      const name =
+        typeof data?.name === 'string'
+          ? data.name
+              .trim()
+              .replace(/[\u0000-\u001f\u007f]/g, '')
+              .slice(0, 32)
+          : '';
+      if (!name) return ack({ error: 'Please enter a first name or nickname.' });
+      if (guests.has(socket.id))
+        return ack({ id: socket.id, sessionToken: guests.get(socket.id).sessionToken });
+      const sessionToken = randomUUID();
+      guests.set(socket.id, {
+        id: socket.id,
+        sessionToken,
+        name,
+        roomId: null,
+        voice: false,
+        muted: true,
+        seat: null,
+        position: { x: 0, z: 19, yaw: 0 },
+      });
+      ack({ id: socket.id, sessionToken });
+      publish();
+    });
+    socket.on('room:join', (data, ack = () => {}) => {
+      ack = typeof ack === 'function' ? ack : () => {};
+      const guest = guests.get(socket.id),
+        meeting = getMeeting(data?.roomId);
+      if (!guest || !meeting) return ack({ error: 'Meeting not found.' });
+      if (guest.roomId === meeting.id) return ack({ ok: true });
+      if (membersOf(meeting.id).length >= meeting.capacity)
+        return ack({ error: 'This room is full. Please try another meeting.' });
+      leaveVoice(guest);
+      if (guest.roomId) socket.leave(guest.roomId);
+      guest.roomId = meeting.id;
+      guest.seat = null;
+      guest.position = { x: (meeting.side === 'left' ? -1 : 1) * 7.1, z: meeting.position, yaw: 0 };
+      socket.join(meeting.id);
+      ack({ ok: true });
+      publish();
+    });
+    socket.on('room:leave', (data, ack = () => {}) => {
+      ack = typeof ack === 'function' ? ack : () => {};
+      const guest = guests.get(socket.id);
+      if (!guest) return ack({ error: 'Enter the hall first.' });
+      leaveVoice(guest);
+      if (guest.roomId) socket.leave(guest.roomId);
+      guest.roomId = null;
+      guest.seat = null;
+      guest.position = { x: 0, z: 19, yaw: 0 };
+      ack({ ok: true });
+      publish();
+    });
+    socket.on('seat:set', (data, ack = () => {}) => {
+      ack = typeof ack === 'function' ? ack : () => {};
+      const guest = guests.get(socket.id),
+        meeting = guest && getMeeting(guest.roomId);
+      if (!meeting) return ack({ error: 'Enter a room first.' });
+      const seat = data?.seat;
+      if (seat !== null && (!Number.isInteger(seat) || seat < 0 || seat >= meeting.capacity))
+        return ack({ error: 'Invalid seat.' });
+      if (seat !== null && membersOf(meeting.id).some((g) => g.id !== guest.id && g.seat === seat))
+        return ack({ error: 'Someone is already in that seat.' });
+      guest.seat = seat;
+      if (seat !== null) guest.position = { ...chairPosition(meeting, seat), yaw: 0 };
+      ack({ ok: true });
+      publish();
+    });
+    socket.on('position', (position) => {
+      const guest = guests.get(socket.id);
+      if (!guest || guest.seat !== null || Date.now() - lastPosition < 65) return;
+      if (!position || !['x', 'z', 'yaw'].every((k) => Number.isFinite(position[k]))) return;
+      const { x, z, yaw } = position;
+      if (Math.abs(x) > 17 || z < -20 || z > 22 || Math.abs(yaw) > 1000) return;
+      const located = roomAt(config.meetings, x, z);
+      if (located?.id !== (guest.roomId || undefined)) return;
+      guest.position = { x, z, yaw };
+      lastPosition = Date.now();
+      socket.broadcast.volatile.emit('position', { id: guest.id, position: guest.position });
+    });
+    socket.on('voice:join', (data, ack = () => {}) => {
+      ack = typeof ack === 'function' ? ack : () => {};
+      const guest = guests.get(socket.id),
+        meeting = guest && getMeeting(guest.roomId);
+      if (!meeting || meeting.zoomId)
+        return ack({ error: 'Hall audio is only available in voice rooms.' });
+      const peers = membersOf(guest.roomId)
+        .filter((g) => g.voice && g.id !== guest.id)
+        .map((g) => g.id);
+      guest.voice = true;
+      guest.muted = true;
+      ack({ peers });
+      publish();
+    });
+    socket.on('voice:leave', () => {
+      const guest = guests.get(socket.id);
+      if (guest) {
+        leaveVoice(guest);
+        publish();
+      }
+    });
+    socket.on('voice:mute', (data) => {
+      const guest = guests.get(socket.id);
+      if (guest?.voice) {
+        guest.muted = data?.muted !== false;
+        publish();
+      }
+    });
+    socket.on('voice:signal', (data) => {
+      const sender = guests.get(socket.id),
+        target = guests.get(data?.to);
+      if (
+        !sender?.voice ||
+        !target?.voice ||
+        !sender.roomId ||
+        sender.roomId !== target.roomId ||
+        getMeeting(sender.roomId)?.zoomId
+      )
+        return;
+      if (!data.description && !data.candidate) return;
+      if (
+        data.description &&
+        (!['offer', 'answer'].includes(data.description.type) ||
+          typeof data.description.sdp !== 'string' ||
+          data.description.sdp.length > 65_000)
+      )
+        return;
+      if (
+        data.candidate &&
+        (typeof data.candidate.candidate !== 'string' || data.candidate.candidate.length > 4000)
+      )
+        return;
+      io.to(target.id).emit('voice:signal', {
+        from: sender.id,
+        roomId: sender.roomId,
+        description: data.description,
+        candidate: data.candidate,
+      });
+    });
+    socket.on('disconnect', () => {
+      const guest = guests.get(socket.id);
+      if (guest) {
+        leaveVoice(guest);
+        guests.delete(socket.id);
+        publish();
+      }
+    });
+  });
+  return { app, httpServer, io, guests };
+}
