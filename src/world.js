@@ -118,6 +118,31 @@ function loadModel(url) {
   return modelCache.get(url);
 }
 const loadChairModel = () => loadModel('/models/chair.glb');
+// Adds a copy of a Blender model to `parent`. Glass and lamp materials are finished here because
+// glTF cannot carry everything we want (soft glass, a warm glow that ignores the lighting).
+function addModel(parent, url, { x = 0, y = 0, z = 0, rotationY = 0 } = {}) {
+  loadModel(url)
+    .then((model) => {
+      const visual = model.clone(true);
+      visual.position.set(x, y, z);
+      visual.rotation.y = rotationY;
+      visual.traverse((object) => {
+        if (!object.isMesh) return;
+        object.castShadow = object.material.name !== 'Glass';
+        object.receiveShadow = true;
+        if (object.material.name === 'Glass') {
+          object.material.transparent = true;
+          object.material.depthWrite = false;
+        }
+        if (object.material.name === 'Lamp') {
+          object.material.emissive.set('#ffdd8e');
+          object.material.emissiveIntensity = 0.9;
+        }
+      });
+      parent.add(visual);
+    })
+    .catch((error) => console.error(`Could not load ${url}`, error));
+}
 const chairMaterials = new Map();
 function chairMaterial(source, tint) {
   const key = `${source.name}:${source.name === 'Fabric' ? tint : ''}`;
@@ -386,24 +411,24 @@ export class HallWorld {
     for (const dz of [-3.1, 3.1])
       box(scene, 0.38, 5.4, 4.05, s * 6, 2.7, z + dz, palette.plaster, true);
     box(scene, 0.38, 2.35, 2.15, s * 6, 4.225, z, palette.plaster);
-    for (const dz of [-1.14, 1.14])
-      box(scene, 0.5, 3.1, 0.16, s * 6, 1.55, z + dz, palette.darkWood);
-    box(scene, 0.5, 0.16, 2.45, s * 6, 3.1, z, palette.darkWood);
+    // Frame, casings and sill are one Blender model (blender/make_door.py).
+    addModel(scene, '/models/door-frame.glb', { x: s * 6, z });
     const hinge = new THREE.Group();
     hinge.position.set(s * 6, 0, z - 1.03);
     scene.add(hinge);
-    const door = box(hinge, 0.13, 2.94, 2.05, 0, 1.47, 1.025, palette.green, true);
-    box(
+    // The visible leaf (panels, glazing, brass) is a Blender model; this invisible box keeps the
+    // door easy to aim at and click.
+    const door = box(
       hinge,
-      0.16,
-      1.52,
-      1.37,
+      0.13,
+      2.94,
+      2.05,
       0,
-      1.75,
-      1.02,
-      mat('#a3b5a3', { transparent: true, opacity: 0.52 }),
+      1.47,
+      1.025,
+      new THREE.MeshBasicMaterial({ visible: false }),
     );
-    box(hinge, 0.24, 0.38, 0.05, -s * 0.08, 1.15, 1.82, palette.brass);
+    addModel(hinge, '/models/door.glb');
     door.userData = { type: 'door', meeting };
     this.targets.push(door);
     this.doors.push({ meeting, hinge, angle: 0 });
@@ -431,13 +456,13 @@ export class HallWorld {
       rot,
       { background: '#e7e4d9', color: '#51644d', subColor: '#7c816d', fontSize: 175 },
     );
-    box(scene, 0.16, 0.55, 0.16, s * 5.7, 2.6, z - 2, palette.brass);
-    const lamp = new THREE.Mesh(
-      new THREE.SphereGeometry(0.19, 16, 10),
-      mat('#fff3cd', { emissive: '#ffdd8e', emissiveIntensity: 0.7 }),
-    );
-    lamp.position.set(s * 5.6, 2.85, z - 2);
-    scene.add(lamp);
+    // A brass wall sconce beside the door, projecting from the atrium wall.
+    addModel(scene, '/models/wall-sconce.glb', {
+      x: s * 5.81,
+      y: 2.72,
+      z: z - 2,
+      rotationY: s < 0 ? Math.PI : 0,
+    });
     // A round woven rug and a low central table anchor each meeting circle.
     cylinder(scene, 4.05, 4.05, 0.025, center.x, 0.04, z, mat('#d7d0b8'), 64);
     const rugRing = new THREE.Mesh(new THREE.TorusGeometry(3.85, 0.022, 6, 64), accent);
