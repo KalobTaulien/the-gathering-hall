@@ -33,8 +33,22 @@ npm start
 | Stand up                                      | W or the Stand up button               |
 | Meeting directory                             | F or Meetings                          |
 | Join audio / toggle mute                      | M or the audio button                  |
+| Read beneath a tree                           | Sit at its bench, then E or Sit & read |
+| Relaxing atrium music                         | Music on/off in the bottom toolbar     |
 
 On touch devices, drag the scene to look and use the onscreen arrows to walk. The directory offers both **Go to door** and **Enter room** shortcuts. If WebGL is unavailable, the directory and audio remain usable.
+
+## Reading beneath the trees
+
+Both atrium trees have wooden circular benches with four reservable places each. Approach a bench and press **E** to sit, then **E** again or **Sit & read** to open the library. The **Read under the trees** shortcut takes you to the nearest unoccupied place. Closing the library keeps you seated. W, the touch movement controls, or **Stand up** returns you to walking. Entering a meeting or disconnecting also releases the reservation. Other guests can see you sitting; your reading selection is not broadcast or persisted.
+
+[config/reading-library.json](config/reading-library.json) lists all 31 PDFs directly linked from the [official A.A. Big Book page](https://www.aa.org/the-big-book), checked December 21, 2026: introductory pages, eleven chapters, personal-story collections, and appendices. Search by title or filter by section. The reader embeds the original PDFs directly from aa.org using the browser's PDF viewer, without copying or rehosting the literature. Browser PDF controls provide scrolling and zoom. An **Open PDF** link and a fallback link are always available for browsers that do not support embedded PDFs, including some mobile browsers. Opening a PDF makes a request to aa.org; its service availability and privacy policies apply. The last selected document is remembered only while you remain in the hall, not your scroll position.
+
+The catalog is a checked-in snapshot, not a crawler: update the JSON when A.A. changes its links, then rebuild for production. Literature belongs to Alcoholics Anonymous World Services, Inc.; this project is not affiliated with or endorsed by A.A.
+
+## Atrium music
+
+**Music off** in the bottom toolbar starts a gentle original instrumental loop, synthesized locally with the Web Audio API. It is off by default, requires a click to start, and uses no audio downloads, streaming service, or microphone. A second toggle inside the reader lets you switch music on or off without closing your book. While seated at a tree, the volume slider adjusts its level. Music fades out and the audio context suspends inside any meeting room or when disconnected; it resumes in the atrium only if you previously enabled it. Leaving the hall closes the audio context and resets the toggle to off. Room voice and Zoom audio are separate from this background music.
 
 ## Meeting configuration
 
@@ -123,18 +137,22 @@ npm run test:e2e
 npm run build
 ```
 
-Browser tests use an installed Google Chrome by default. To use Playwright Chromium instead, run `npx playwright install chromium` and `PLAYWRIGHT_CHANNEL=chromium npm run test:e2e`. Tests use synthetic media devices, not your microphone, and cover walking through doors, seating, the meeting directory, the sample Zoom screen, mobile navigation, a two-person WebRTC audio exchange, and media cleanup. Server tests cover capacity, exclusive seats, room isolation, disconnect cleanup, config validation, and Zoom access checks.
+Browser tests use an installed Google Chrome by default. To use Playwright Chromium instead, run `npx playwright install chromium` and `PLAYWRIGHT_CHANNEL=chromium npm run test:e2e`. Tests use synthetic media devices, not your microphone, and cover walking through doors, seating, the meeting directory, the sample Zoom screen, mobile navigation, a two-person WebRTC audio exchange, and media cleanup. Reading tests cover all 31 choices, search/filter, embedded and external URLs, keyboard/touch seating, mobile layout, music signal generation, room-based pause/resume, and audio cleanup. The regression tests intercept remote PDF requests so they do not depend on aa.org uptime; verify the live external viewer separately when updating links. Server tests cover capacity, exclusive meeting/tree seats, room isolation, disconnect cleanup, config validation, and Zoom access checks.
 
 ## Project structure
 
 ```text
 config/meetings.json       Meeting definitions
+config/reading-library.json Official A.A. PDF catalog
 server/app.js             HTTP API, presence, seats, signaling, Zoom signatures
 server/config.js          Startup validation and public config serialization
 server/index.js           Development / production entry point
 shared/layout.js          Room layout, chair positions, collision rules
+shared/atrium.js          Shared tree positions and bench reservations
 src/world.js              Three.js scene, first-person controls, doors, avatars
 src/voice.js              WebRTC audio lifecycle and peer connections
+src/atrium-music.js       Original ambient music and audio lifecycle
+src/ReadingLibrary.jsx    Searchable official PDF library and viewer
 src/ZoomRoom.jsx          Zoom screen and same-origin frame messaging
 src/zoom-frame.js         Lazy-loaded Zoom SDK in an isolated document
 src/App.jsx               Welcome screen, directory, meeting controls, map

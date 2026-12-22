@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { canWalk, chairPosition, roomAt, roomCenter, roomSign } from '../shared/layout.js';
+import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atrium.js';
 
 const mat = (color, options = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.82, ...options });
@@ -130,6 +131,7 @@ export class HallWorld {
     this.targets = [];
     this.avatars = new Map();
     this.seated = null;
+    this.atriumSeat = null;
     this.room = null;
     this.inputPaused = false;
     this.scene = new THREE.Scene();
@@ -225,13 +227,64 @@ export class HallWorld {
     });
     plant(scene, -4.1, -18.3, 1.05);
     plant(scene, 4.1, -18.3, 1.05, 1);
-    for (const z of [5.7, -7]) {
-      cylinder(scene, 1.5, 1.5, 0.43, 0, 0.215, z, palette.stone, 48);
-      plant(scene, 0, z, 1.22, z);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.53, 0.07, 8, 48), palette.wood);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(0, 0.46, z);
-      scene.add(ring);
+    for (const tree of ATRIUM_TREES) {
+      cylinder(scene, 1.35, 1.35, 0.7, tree.x, 0.35, tree.z, palette.stone, 48);
+      plant(scene, tree.x, tree.z, 1.22, tree.z);
+      // Slatted circular benches, with four reservable places around each tree.
+      for (let i = 0; i < 36; i++) {
+        const angle = (i * Math.PI * 2) / 36;
+        const slat = box(
+          scene,
+          0.26,
+          0.13,
+          0.74,
+          tree.x + Math.cos(angle) * 1.65,
+          0.48,
+          tree.z + Math.sin(angle) * 1.65,
+          palette.wood,
+          true,
+        );
+        slat.rotation.y = Math.PI / 2 - angle;
+      }
+      for (let index = 0; index < TREE_SEAT_COUNT; index++) {
+        const position = atriumSeatPosition(tree.id, index);
+        const support = box(
+          scene,
+          0.18,
+          0.42,
+          0.55,
+          position.x,
+          0.21,
+          position.z,
+          palette.darkWood,
+        );
+        support.rotation.y = position.yaw;
+        const target = box(
+          scene,
+          1.05,
+          0.75,
+          0.8,
+          position.x,
+          0.7,
+          position.z,
+          new THREE.MeshBasicMaterial({ visible: false }),
+        );
+        target.rotation.y = position.yaw;
+        target.userData = { type: 'tree-seat', treeId: tree.id, index };
+        this.targets.push(target);
+      }
+      textPanel(
+        scene,
+        'Sit. Read. Breathe.',
+        'BIG BOOK READING SPOT',
+        1.5,
+        0.38,
+        tree.x,
+        0.96,
+        tree.z + 1.36,
+        0,
+        { background: '#415c4b', fontSize: 85 },
+      );
     }
     // Warm suspended lights make the scale of the hall legible.
     for (const z of [14, 0, -14])
@@ -519,6 +572,7 @@ export class HallWorld {
     this.callbacks.onRoom?.(null);
   }
   sit(meeting, index) {
+    this.atriumSeat = null;
     this.seated = index;
     const chair = chairPosition(meeting, index),
       center = roomCenter(meeting);
@@ -526,8 +580,26 @@ export class HallWorld {
     this.yaw = Math.atan2(chair.x - center.x, chair.z - center.z);
     this.pitch = 0.05;
   }
+  sitAtTree(treeId, index) {
+    const position = atriumSeatPosition(treeId, index);
+    if (!position) return;
+    this.stand();
+    this.atriumSeat = { treeId, index };
+    this.seated = `tree:${treeId}:${index}`;
+    this.camera.position.set(position.x, 1.16, position.z);
+    this.yaw = position.yaw;
+    this.pitch = 0;
+    this.keys.clear();
+    this.touchMove = { x: 0, y: 0 };
+    this.currentTarget = null;
+    this.unlock();
+  }
   stand() {
-    if (this.seated !== null) {
+    if (this.atriumSeat) {
+      const position = atriumSeatPosition(this.atriumSeat.treeId, this.atriumSeat.index, true);
+      this.camera.position.x = position.x;
+      this.camera.position.z = position.z;
+    } else if (this.seated !== null) {
       const meeting = this.meetings.find((m) => m.id === this.room);
       if (meeting) {
         const center = roomCenter(meeting),
@@ -541,6 +613,7 @@ export class HallWorld {
       }
     }
     this.seated = null;
+    this.atriumSeat = null;
     this.camera.position.y = 1.68;
   }
   interact() {
@@ -558,6 +631,9 @@ export class HallWorld {
     }
     if (target.type === 'chair') this.callbacks.onSeat?.(target.meeting, target.index);
     if (target.type === 'screen') this.callbacks.onScreen?.(target.meeting);
+    if (target.type === 'tree-seat' && !this.room)
+      this.callbacks.onTreeSeat?.(target.treeId, target.index);
+    if (target.type === 'reading') this.callbacks.onRead?.();
   }
   setMembers(guests, selfId) {
     const ids = new Set(guests.filter((g) => g.id !== selfId).map((g) => g.id));
@@ -587,7 +663,7 @@ export class HallWorld {
         this.avatars.set(guest.id, avatar);
       }
       avatar.userData.roomId = guest.roomId;
-      avatar.userData.seated = guest.seat !== null;
+      avatar.userData.seated = guest.seat !== null || Boolean(guest.atriumSeat);
       this.moveMember(guest.id, guest.position);
     }
   }
@@ -662,7 +738,29 @@ export class HallWorld {
           (m) => Math.hypot(p.x - roomSign(m) * 6, p.z - m.position) < 2.6,
         );
         if (nearby) this.currentTarget = { type: 'door', meeting: nearby };
+        if (!nearby && !room) {
+          const spots = ATRIUM_TREES.flatMap((tree) =>
+            Array.from({ length: TREE_SEAT_COUNT }, (_, index) => ({
+              treeId: tree.id,
+              index,
+              position: atriumSeatPosition(tree.id, index),
+            })),
+          );
+          const closest = spots.sort(
+            (a, b) =>
+              Math.hypot(p.x - a.position.x, p.z - a.position.z) -
+              Math.hypot(p.x - b.position.x, p.z - b.position.z),
+          )[0];
+          if (closest && Math.hypot(p.x - closest.position.x, p.z - closest.position.z) < 2)
+            this.currentTarget = {
+              type: 'tree-seat',
+              treeId: closest.treeId,
+              index: closest.index,
+            };
+        }
       }
+      if (room && this.currentTarget?.type === 'tree-seat') this.currentTarget = null;
+      if (this.atriumSeat) this.currentTarget = { type: 'reading' };
       const target = this.currentTarget;
       const hint =
         target?.type === 'door'
@@ -671,7 +769,11 @@ export class HallWorld {
             ? 'Take a seat'
             : target?.type === 'screen'
               ? 'Open Zoom meeting'
-              : '';
+              : target?.type === 'tree-seat'
+                ? 'Sit under the tree'
+                : target?.type === 'reading'
+                  ? 'Sit & read the Big Book'
+                  : '';
       if (hint !== this.lastHint) {
         this.lastHint = hint;
         this.callbacks.onHint?.(hint);

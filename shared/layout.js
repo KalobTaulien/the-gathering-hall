@@ -1,3 +1,5 @@
+import { ATRIUM_TREES, TREE_BENCH_RADIUS } from './atrium.js';
+
 export const HALL = { minX: -5.8, maxX: 5.8, minZ: -20, maxZ: 22 };
 export const PLAYER_RADIUS = 0.28;
 export const roomSign = (meeting) => (meeting.side === 'left' ? -1 : 1);
@@ -41,7 +43,8 @@ export function canWalk(meetings, openDoors, x, z) {
   }
   if (!allowed) return false;
   // Central planters and welcome desk.
-  if (Math.hypot(x, z - 5.7) < 1.55 + radius || Math.hypot(x, z + 7) < 1.55 + radius) return false;
+  if (ATRIUM_TREES.some((tree) => Math.hypot(x - tree.x, z - tree.z) < TREE_BENCH_RADIUS + radius))
+    return false;
   if (Math.abs(x) < 2.5 + radius && z > -18.9 && z < -17.1) return false;
   for (const meeting of meetings) {
     if (

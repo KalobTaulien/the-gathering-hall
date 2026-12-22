@@ -6,6 +6,7 @@ import { rateLimit } from 'express-rate-limit';
 import { SignJWT } from 'jose';
 import { publicMeeting } from './config.js';
 import { roomAt, chairPosition } from '../shared/layout.js';
+import { atriumSeatPosition } from '../shared/atrium.js';
 
 export function createHallServer(config, env = process.env) {
   const app = express();
@@ -37,6 +38,7 @@ export function createHallServer(config, env = process.env) {
     muted: guest.muted,
     voice: guest.voice,
     seat: guest.seat,
+    atriumSeat: guest.atriumSeat,
     position: guest.position,
   });
   const membersOf = (roomId) => [...guests.values()].filter((g) => g.roomId === roomId).map(member);
@@ -140,6 +142,7 @@ export function createHallServer(config, env = process.env) {
         voice: false,
         muted: true,
         seat: null,
+        atriumSeat: null,
         position: { x: 0, z: 19, yaw: 0 },
       });
       ack({ id: socket.id, sessionToken });
@@ -157,6 +160,7 @@ export function createHallServer(config, env = process.env) {
       if (guest.roomId) socket.leave(guest.roomId);
       guest.roomId = meeting.id;
       guest.seat = null;
+      guest.atriumSeat = null;
       guest.position = { x: (meeting.side === 'left' ? -1 : 1) * 7.1, z: meeting.position, yaw: 0 };
       socket.join(meeting.id);
       ack({ ok: true });
@@ -170,6 +174,7 @@ export function createHallServer(config, env = process.env) {
       if (guest.roomId) socket.leave(guest.roomId);
       guest.roomId = null;
       guest.seat = null;
+      guest.atriumSeat = null;
       guest.position = { x: 0, z: 19, yaw: 0 };
       ack({ ok: true });
       publish();
@@ -189,9 +194,43 @@ export function createHallServer(config, env = process.env) {
       ack({ ok: true });
       publish();
     });
+    socket.on('atrium:seat', (data, ack = () => {}) => {
+      ack = typeof ack === 'function' ? ack : () => {};
+      const guest = guests.get(socket.id);
+      if (!guest || guest.roomId)
+        return ack({ error: 'Return to the atrium to sit under a tree.' });
+      if (data?.treeId === null) {
+        if (guest.atriumSeat)
+          guest.position = atriumSeatPosition(
+            guest.atriumSeat.treeId,
+            guest.atriumSeat.index,
+            true,
+          );
+        guest.atriumSeat = null;
+      } else {
+        const position = atriumSeatPosition(data?.treeId, data?.index);
+        if (!position) return ack({ error: 'That reading seat does not exist.' });
+        if (
+          [...guests.values()].some(
+            (other) =>
+              other.id !== guest.id &&
+              other.atriumSeat?.treeId === data.treeId &&
+              other.atriumSeat.index === data.index,
+          )
+        )
+          return ack({
+            error: 'Someone is sitting there. Please choose another place around the tree.',
+          });
+        guest.atriumSeat = { treeId: data.treeId, index: data.index };
+        guest.position = position;
+      }
+      ack({ ok: true });
+      publish();
+    });
     socket.on('position', (position) => {
       const guest = guests.get(socket.id);
-      if (!guest || guest.seat !== null || Date.now() - lastPosition < 65) return;
+      if (!guest || guest.seat !== null || guest.atriumSeat || Date.now() - lastPosition < 65)
+        return;
       if (!position || !['x', 'z', 'yaw'].every((k) => Number.isFinite(position[k]))) return;
       const { x, z, yaw } = position;
       if (Math.abs(x) > 17 || z < -20 || z > 22 || Math.abs(yaw) > 1000) return;

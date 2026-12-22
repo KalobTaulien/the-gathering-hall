@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Check,
   ChevronRight,
   Coffee,
@@ -21,6 +22,7 @@ import {
   Mic,
   MicOff,
   MousePointer2,
+  Music2,
   Navigation,
   ShieldCheck,
   Users,
@@ -32,6 +34,9 @@ import {
 import { HallWorld } from './world.js';
 import { RoomVoice } from './voice.js';
 import ZoomRoom from './ZoomRoom.jsx';
+import ReadingLibrary from './ReadingLibrary.jsx';
+import { AtriumMusic } from './atrium-music.js';
+import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atrium.js';
 
 function HallMark({ small = false }) {
   return (
@@ -51,7 +56,7 @@ function HallMark({ small = false }) {
   );
 }
 
-function Modal({ title, eyebrow, onClose, children, wide = false }) {
+function Modal({ title, eyebrow, onClose, children, wide = false, className = '' }) {
   const dialog = useRef(null);
   useEffect(() => {
     dialog.current.showModal();
@@ -59,7 +64,8 @@ function Modal({ title, eyebrow, onClose, children, wide = false }) {
   return (
     <dialog
       ref={dialog}
-      className={`modal ${wide ? 'wide' : ''}`}
+      className={`modal ${wide ? 'wide' : ''} ${className}`}
+      aria-label={title}
       onCancel={onClose}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -152,6 +158,11 @@ export default function App() {
     [joiningRoom, setJoiningRoom] = useState(false);
   const [seat, setSeat] = useState(null),
     [voiceState, setVoiceState] = useState({ status: 'idle', muted: true, error: '' });
+  const [atriumSeat, setAtriumSeat] = useState(null),
+    [seating, setSeating] = useState(false),
+    [readingId, setReadingId] = useState(null),
+    [musicEnabled, setMusicEnabled] = useState(false),
+    [musicVolume, setMusicVolume] = useState(22);
   const [position, setPosition] = useState({ x: 0, z: 19, yaw: 0 }),
     [search, setSearch] = useState(''),
     [worldError, setWorldError] = useState('');
@@ -160,6 +171,10 @@ export default function App() {
     socket = useRef(null),
     voice = useRef(null),
     handlers = useRef({});
+  const atriumSeatRef = useRef(null),
+    seatRequest = useRef(0),
+    seatPending = useRef(false),
+    music = useRef(null);
   const roomRef = useRef(null),
     sessionToken = useRef(''),
     nameRef = useRef(''),
@@ -198,6 +213,7 @@ export default function App() {
       (updates) => setVoiceState((previous) => ({ ...previous, ...updates })),
       () => sessionToken.current,
     );
+    music.current = new AtriumMusic();
     connection.on('connect', async () => {
       try {
         const result = await connection
@@ -216,6 +232,8 @@ export default function App() {
           roomRef.current = null;
           setRoomId(null);
           setSeat(null);
+          atriumSeatRef.current = null;
+          setAtriumSeat(null);
           setJoiningRoom(false);
           world.current?.lobby();
           notify('You’re connected again. Welcome back to the atrium.');
@@ -234,6 +252,13 @@ export default function App() {
     connection.on('disconnect', () => {
       setConnected(false);
       voice.current?.leave();
+      seatRequest.current++;
+      seatPending.current = false;
+      setSeating(false);
+      atriumSeatRef.current = null;
+      setAtriumSeat(null);
+      setModal((current) => (current === 'reading' ? null : current));
+      world.current?.stand();
       setJoiningRoom(false);
     });
     connection.on('presence', (data) => {
@@ -246,6 +271,7 @@ export default function App() {
       live = false;
       clearTimeout(toastTimer.current);
       voice.current?.dispose();
+      music.current?.dispose();
       connection.disconnect();
     };
   }, []);
@@ -258,6 +284,8 @@ export default function App() {
         onHint: setHint,
         onRoom: (id) => handlers.current.switchRoom(id),
         onSeat: (meeting, index) => handlers.current.takeSeat(meeting, index),
+        onTreeSeat: (treeId, index) => handlers.current.takeTreeSeat(treeId, index),
+        onRead: () => handlers.current.openReading(),
         onStand: () => handlers.current.stand(),
         onScreen: (meeting) => {
           if (roomRef.current === meeting.id) setModal('zoom');
@@ -286,9 +314,21 @@ export default function App() {
     world.current?.pause(Boolean(modal || directory));
   }, [modal, directory]);
 
+  useEffect(() => {
+    music.current?.setPlaying(musicEnabled && entered && connected && !roomId).catch((error) => {
+      setMusicEnabled(false);
+      notify(error.message || 'Music could not start. Please try again.');
+    });
+  }, [musicEnabled, entered, connected, roomId]);
+
   async function switchRoom(id) {
     if (roomRef.current === id) return;
     voice.current?.leave();
+    seatRequest.current++;
+    seatPending.current = false;
+    setSeating(false);
+    atriumSeatRef.current = null;
+    setAtriumSeat(null);
     setSeat(null);
     setModal(null);
     roomRef.current = id;
@@ -328,7 +368,70 @@ export default function App() {
       notify('Could not reserve that seat. Please try again.');
     }
   }
-  async function stand() {
+  async function takeTreeSeat(treeId, index) {
+    if (!connected || roomRef.current || seatPending.current) return;
+    const request = ++seatRequest.current;
+    seatPending.current = true;
+    setSeating(true);
+    try {
+      const result = await socket.current
+        .timeout(5000)
+        .emitWithAck('atrium:seat', { treeId, index });
+      if (request !== seatRequest.current || roomRef.current || !enteredRef.current) return;
+      if (result.error) return notify(result.error);
+      atriumSeatRef.current = { treeId, index };
+      setAtriumSeat({ treeId, index });
+      setDirectory(false);
+      world.current?.sitAtTree(treeId, index);
+    } catch {
+      if (request === seatRequest.current) {
+        // Release a reservation whose acknowledgement may have been lost.
+        socket.current?.emit('atrium:seat', { treeId: null });
+        notify('Could not reserve that place. Please try again.');
+      }
+    } finally {
+      if (request === seatRequest.current) {
+        seatPending.current = false;
+        setSeating(false);
+      }
+    }
+  }
+  function readUnderTree() {
+    const places = ATRIUM_TREES.flatMap((tree) =>
+      Array.from({ length: TREE_SEAT_COUNT }, (_, index) => ({
+        treeId: tree.id,
+        index,
+        ...atriumSeatPosition(tree.id, index),
+      })),
+    );
+    places.sort(
+      (a, b) =>
+        Math.hypot(position.x - a.x, position.z - a.z) -
+        Math.hypot(position.x - b.x, position.z - b.z),
+    );
+    const free = places.find(
+      (place) =>
+        !guests.some(
+          (guest) =>
+            guest.atriumSeat?.treeId === place.treeId && guest.atriumSeat.index === place.index,
+        ),
+    );
+    if (free) takeTreeSeat(free.treeId, free.index);
+    else notify('Both tree benches are full just now. Please try again in a moment.');
+  }
+  function openReading() {
+    if (atriumSeatRef.current && !roomRef.current && socket.current?.connected) setModal('reading');
+  }
+  function stand() {
+    if (atriumSeatRef.current || seatPending.current) {
+      seatRequest.current++;
+      seatPending.current = false;
+      setSeating(false);
+      atriumSeatRef.current = null;
+      setAtriumSeat(null);
+      setModal((current) => (current === 'reading' ? null : current));
+      if (socket.current?.connected) socket.current.emit('atrium:seat', { treeId: null });
+    }
     world.current?.stand();
     setSeat(null);
     if (socket.current?.connected && roomRef.current)
@@ -342,7 +445,17 @@ export default function App() {
     if (voiceState.status === 'connected') voice.current?.toggleMute();
     else if (room && !joiningRoom && connected) voice.current?.join(room.id);
   }
-  handlers.current = { switchRoom, takeSeat, stand, toggleAudio };
+  function toggleMusic() {
+    const enable = !musicEnabled;
+    if (enable && (!connected || roomRef.current)) return;
+    setMusicEnabled(enable);
+    // Resume within the click gesture, as required by browser autoplay policies.
+    music.current?.setPlaying(enable).catch((error) => {
+      setMusicEnabled(false);
+      notify(error.message || 'Music could not start. Please try again.');
+    });
+  }
+  handlers.current = { switchRoom, takeSeat, takeTreeSeat, openReading, stand, toggleAudio };
 
   function enter(event) {
     event.preventDefault();
@@ -353,6 +466,7 @@ export default function App() {
     socket.current.connect();
   }
   function visit(meeting, inside) {
+    if (atriumSeatRef.current || seatPending.current) stand();
     setDirectory(false);
     if (world.current) world.current.navigate(meeting, inside);
     else switchRoom(meeting.id);
@@ -364,6 +478,10 @@ export default function App() {
     world.current?.lobby();
   }
   function leaveHall() {
+    stand();
+    music.current?.dispose();
+    setMusicEnabled(false);
+    setReadingId(null);
     voice.current?.leave();
     socket.current.disconnect();
     enteredRef.current = false;
@@ -579,6 +697,19 @@ export default function App() {
               <ChevronRight size={18} />
             </button>
           )}
+          {!room && !directory && !atriumSeat && (
+            <button
+              className="directory-shortcut reading-shortcut"
+              onClick={readUnderTree}
+              disabled={!connected || seating}
+            >
+              {seating ? <LoaderCircle className="spin" size={18} /> : <BookOpen size={18} />}
+              <span>
+                Read under the trees<small>A quiet corner. A good book.</small>
+              </span>
+              <ChevronRight size={18} />
+            </button>
+          )}
           <div className="right-hud">
             <MiniMap meetings={meetings} position={position} roomId={roomId} />
             {!room && (
@@ -599,11 +730,50 @@ export default function App() {
               {hint}
             </button>
           )}
-          {!locked && !directory && !modal && !worldError && (
+          {!locked && !directory && !modal && !worldError && !atriumSeat && (
             <button className="look-prompt" onClick={() => world.current?.lock()}>
               <MousePointer2 size={15} />
               Click the hall to look around<span>ESC to release your cursor</span>
             </button>
+          )}
+
+          {atriumSeat && !room && !directory && (
+            <section className="room-panel tree-panel" aria-label="Tree bench controls">
+              <div className="room-type">
+                <Leaf size={15} /> A MOMENT FOR YOURSELF
+              </div>
+              <h2>{ATRIUM_TREES.find((tree) => tree.id === atriumSeat.treeId)?.name}</h2>
+              <p>You’ve found a quiet spot. Settle in with the Big Book, one page at a time.</p>
+              <button className="primary-button" onClick={openReading}>
+                <BookOpen size={17} />
+                Sit &amp; read
+                <ArrowRight size={16} />
+              </button>
+              <label className="music-volume">
+                <Volume2 size={15} />
+                <span>Music volume</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="50"
+                  value={musicVolume}
+                  disabled={!musicEnabled}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    setMusicVolume(value);
+                    music.current?.setVolume(value / 100);
+                  }}
+                />
+                <output>{musicVolume * 2}%</output>
+              </label>
+              <div className="room-actions">
+                <span>Press E to open your book</span>
+                <button onClick={stand}>
+                  Stand up
+                  <ArrowRight size={14} />
+                </button>
+              </div>
+            </section>
           )}
 
           {room && !directory && (
@@ -841,6 +1011,17 @@ export default function App() {
             </div>
             <div className="bottom-actions">
               <button
+                className={musicEnabled && !room ? 'music-on' : ''}
+                onClick={toggleMusic}
+                aria-label={`Turn atrium music ${musicEnabled ? 'off' : 'on'}`}
+                aria-pressed={musicEnabled}
+                disabled={(!connected || Boolean(room)) && !musicEnabled}
+                title={room ? 'Music pauses in meeting rooms' : 'Gentle atrium music'}
+              >
+                <Music2 size={17} />
+                <span>{musicEnabled ? (room ? 'Music paused' : 'Music on') : 'Music off'}</span>
+              </button>
+              <button
                 className={voiceState.status === 'connected' && !voiceState.muted ? 'speaking' : ''}
                 onClick={toggleAudio}
                 disabled={!room || joiningRoom || !connected}
@@ -879,6 +1060,7 @@ export default function App() {
                 aria-label={`Move ${label}`}
                 onPointerDown={(e) => {
                   e.currentTarget.setPointerCapture(e.pointerId);
+                  if (world.current && world.current.seated !== null) stand();
                   if (world.current) world.current.touchMove = { x, y };
                 }}
                 onPointerUp={() => {
@@ -962,6 +1144,22 @@ export default function App() {
           </div>
         </Modal>
       )}
+      {modal === 'reading' && atriumSeat && !room && (
+        <Modal
+          className="reading-modal"
+          wide
+          title="A quiet moment, a good book."
+          eyebrow="UNDER THE TREES"
+          onClose={() => setModal(null)}
+        >
+          <ReadingLibrary
+            selectedId={readingId}
+            onSelect={setReadingId}
+            musicEnabled={musicEnabled}
+            onToggleMusic={toggleMusic}
+          />
+        </Modal>
+      )}
       {modal === 'help' && (
         <Modal
           title="Make yourself at home."
@@ -994,7 +1192,7 @@ export default function App() {
               </div>
               <div>
                 <kbd>E</kbd>
-                <span>Open a door, take a seat, or open a screen</span>
+                <span>Open a door, sit down, read, or open a screen</span>
               </div>
               <div>
                 <kbd>M</kbd>
@@ -1012,6 +1210,11 @@ export default function App() {
             <p>
               On a touch screen, drag the scene to look and use the arrows to move. The meeting
               directory also lets you enter any room directly.
+            </p>
+            <p>
+              Sit on either tree bench in the atrium, then choose “Sit &amp; read” to browse the Big
+              Book PDFs. Press W or “Stand up” when you’re ready to go. The music button starts a
+              gentle instrumental loop; it pauses inside meetings.
             </p>
             <div className="soft-note">
               <Headphones size={20} />
