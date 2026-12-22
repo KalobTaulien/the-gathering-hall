@@ -34,7 +34,7 @@ function cylinder(parent, top, bottom, height, x, y, z, material, segments = 24)
   parent.add(mesh);
   return mesh;
 }
-function textPanel(parent, text, subtext, width, height, x, y, z, rotation = 0, options = {}) {
+function makeTextTexture(text, subtext, width, height, options = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = Math.round((1024 * height) / width);
@@ -72,6 +72,10 @@ function textPanel(parent, text, subtext, width, height, x, y, z, rotation = 0, 
     };
     image.src = logo;
   }
+  return texture;
+}
+function textPanel(parent, text, subtext, width, height, x, y, z, rotation = 0, options = {}) {
+  const texture = makeTextTexture(text, subtext, width, height, options);
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(width, height),
     new THREE.MeshBasicMaterial({ map: texture }),
@@ -120,7 +124,9 @@ function loadModel(url) {
 const loadChairModel = () => loadModel('/models/chair.glb');
 // Adds a copy of a Blender model to `parent`. Glass and lamp materials are finished here because
 // glTF cannot carry everything we want (soft glass, a warm glow that ignores the lighting).
-function addModel(parent, url, { x = 0, y = 0, z = 0, rotationY = 0 } = {}) {
+// `faces` maps a material name to a canvas texture: the model's text panels (signs, plaques) are
+// drawn by the hall, so the same model can carry a different name each time.
+function addModel(parent, url, { x = 0, y = 0, z = 0, rotationY = 0, faces = {} } = {}) {
   loadModel(url)
     .then((model) => {
       const visual = model.clone(true);
@@ -128,6 +134,13 @@ function addModel(parent, url, { x = 0, y = 0, z = 0, rotationY = 0 } = {}) {
       visual.rotation.y = rotationY;
       visual.traverse((object) => {
         if (!object.isMesh) return;
+        if (faces[object.material.name]) {
+          const texture = faces[object.material.name];
+          texture.flipY = false; // glTF UVs start at the top-left of the image
+          object.material = new THREE.MeshBasicMaterial({ map: texture });
+          object.castShadow = false;
+          return;
+        }
         object.castShadow = object.material.name !== 'Glass';
         object.receiveShadow = true;
         if (object.material.name === 'Glass') {
@@ -295,16 +308,17 @@ export class HallWorld {
         logo: '/ca-logo.png',
       },
     );
-    box(scene, 4.8, 1.08, 1.5, 0, 0.54, -18, palette.wood, true);
-    box(scene, 5, 0.12, 1.7, 0, 1.13, -18, palette.stone);
-    for (let x = -2.3; x < 2.4; x += 0.15)
-      box(scene, 0.035, 0.9, 0.03, x, 0.5, -17.24, palette.darkWood);
-    textPanel(scene, 'WELCOME', 'You belong here', 2, 0.65, 0, 0.62, -17.21, 0, {
-      background: '#b28d61',
-      fontSize: 78,
+    // The welcome desk and the two potted trees beside it are one Blender model
+    // (blender/make_reception.py); the hall paints the plaque on the desk front.
+    addModel(scene, '/models/reception.glb', {
+      z: -18,
+      faces: {
+        WelcomeFace: makeTextTexture('WELCOME', 'You belong here', 2, 0.65, {
+          background: '#b28d61',
+          fontSize: 78,
+        }),
+      },
     });
-    plant(scene, -4.1, -18.3, 1.05);
-    plant(scene, 4.1, -18.3, 1.05, 1);
     for (const tree of ATRIUM_TREES) {
       // The planter, tree and circular bench are one Blender model (blender/make_atrium_tree.py).
       const treeIndex = ATRIUM_TREES.indexOf(tree);
@@ -433,29 +447,38 @@ export class HallWorld {
     this.targets.push(door);
     this.doors.push({ meeting, hinge, angle: 0 });
     const rot = s < 0 ? Math.PI / 2 : -Math.PI / 2;
-    textPanel(
-      scene,
-      meeting.name,
-      `${meeting.format}  ·  ${meeting.capacity} seats`,
-      4.7,
-      0.96,
-      s * 5.77,
-      3.8,
+    // The name sign and the room-number plaque are Blender models (blender/make_signs.py) with a
+    // face that the hall paints the text onto. They project from the wall, facing the atrium.
+    const wallX = s * 5.81;
+    addModel(scene, '/models/door-sign.glb', {
+      x: wallX,
+      y: 3.9,
       z,
-      rot,
-    );
-    textPanel(
-      scene,
-      `${String(this.meetings.indexOf(meeting) + 1).padStart(2, '0')}`,
-      'MEETING ROOM',
-      1.1,
-      0.66,
-      s * 5.76,
-      2,
-      z + 2,
-      rot,
-      { background: '#e7e4d9', color: '#51644d', subColor: '#7c816d', fontSize: 175 },
-    );
+      rotationY: s < 0 ? Math.PI : 0,
+      faces: {
+        SignFace: makeTextTexture(
+          meeting.name,
+          `${meeting.format}  ·  ${meeting.capacity} seats`,
+          4.7,
+          0.96,
+        ),
+      },
+    });
+    addModel(scene, '/models/room-plaque.glb', {
+      x: wallX,
+      y: 2,
+      z: z + 2,
+      rotationY: s < 0 ? Math.PI : 0,
+      faces: {
+        SignFace: makeTextTexture(
+          `${String(this.meetings.indexOf(meeting) + 1).padStart(2, '0')}`,
+          'MEETING ROOM',
+          1.1,
+          0.66,
+          { background: '#e7e4d9', color: '#51644d', subColor: '#7c816d', fontSize: 175 },
+        ),
+      },
+    });
     // A brass wall sconce beside the door, projecting from the atrium wall.
     addModel(scene, '/models/wall-sconce.glb', {
       x: s * 5.81,

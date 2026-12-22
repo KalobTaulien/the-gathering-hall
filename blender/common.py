@@ -1,0 +1,202 @@
+"""Helpers shared by the Blender model scripts (make_signs.py, make_reception.py).
+
+Dimensions are written in Three.js axes (x, y-up, z) and converted to Blender's Z-up axes by `T`,
+so the numbers in the scripts match the hall's world coordinates.
+"""
+
+import math
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+parts = []
+
+
+def reset():
+    """Start from an empty scene."""
+    global parts
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    parts = []
+
+
+def srgb_to_linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def hex_material(name, hex_color, roughness, metallic=0.0, emission=None):
+    h = hex_color.lstrip('#')
+    rgb = [srgb_to_linear(int(h[i : i + 2], 16) / 255) for i in (0, 2, 4)]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes['Principled BSDF']
+    bsdf.inputs['Base Color'].default_value = (*rgb, 1)
+    bsdf.inputs['Roughness'].default_value = roughness
+    bsdf.inputs['Metallic'].default_value = metallic
+    if emission:
+        eh = emission.lstrip('#')
+        erg = [srgb_to_linear(int(eh[i : i + 2], 16) / 255) for i in (0, 2, 4)]
+        bsdf.inputs['Emission Color'].default_value = (*erg, 1)
+        bsdf.inputs['Emission Strength'].default_value = 0.8
+    return mat
+
+
+def T(x, y, z):
+    """Three.js (x, y-up, z) -> Blender (x, y, z-up)."""
+    return Vector((x, -z, y))
+
+
+def finish(obj, material, bevel=0.0, segments=2, smooth_angle=35):
+    obj.data.materials.append(material)
+    if bevel:
+        mod = obj.modifiers.new('Bevel', 'BEVEL')
+        mod.width = bevel
+        mod.segments = segments
+        mod.limit_method = 'ANGLE'
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    for m in list(obj.modifiers):
+        bpy.ops.object.modifier_apply(modifier=m.name)
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(smooth_angle))
+    obj.select_set(False)
+    parts.append(obj)
+    return obj
+
+
+def cube(name, size, center, material, bevel=0.0, segments=2, rotation=(0, 0, 0)):
+    """A box sized and placed in Three.js axes. `rotation` is in Blender radians (x, y, z)."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=T(*center))
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.scale = (size[0], size[2], size[1])
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    obj.rotation_euler = rotation
+    return finish(obj, material, bevel, segments)
+
+
+def cylinder(name, radius, depth, center, axis, material, bevel=0.0, vertices=24, radius2=None):
+    """A cylinder (or cone, if radius2 is given) along a Three.js axis: 'x', 'y' or 'z'."""
+    if radius2 is None:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth, location=T(*center))
+    else:
+        bpy.ops.mesh.primitive_cone_add(
+            vertices=vertices, radius1=radius, radius2=radius2, depth=depth, location=T(*center)
+        )
+    obj = bpy.context.active_object
+    obj.name = name
+    if axis == 'x':
+        obj.rotation_euler = (0, math.pi / 2, 0)
+    elif axis == 'z':
+        obj.rotation_euler = (math.pi / 2, 0, 0)
+    return finish(obj, material, bevel)
+
+
+def sphere(name, radius, center, material, scale=(1, 1, 1), smooth_angle=80):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=14, radius=radius, location=T(*center))
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.scale = (scale[0], scale[2], scale[1])
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return finish(obj, material, smooth_angle=smooth_angle)
+
+
+def quad(name, bottom_left, bottom_right, top_right, top_left, material):
+    """A single textured quad whose corners are Three.js points, given counter-clockwise as seen
+    from the front. UVs run 0..1 with the image upright, so a canvas texture set on it in the hall
+    reads correctly."""
+    bm = bmesh.new()
+    verts = [bm.verts.new(T(*p)) for p in (bottom_left, bottom_right, top_right, top_left)]
+    face = bm.faces.new(verts)
+    uv = bm.loops.layers.uv.new('UVMap')
+    for loop, coords in zip(face.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        loop[uv].uv = coords
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(material)
+    parts.append(obj)
+    return obj
+
+
+def lathe(name, profile, material, steps=48, smooth_angle=40, bevel=0.0):
+    """Revolve a (radius, height) profile around the vertical axis."""
+    bm = bmesh.new()
+    verts = [bm.verts.new((r, 0, z)) for r, z in profile]
+    edges = [bm.edges.new((verts[i], verts[i + 1])) for i in range(len(verts) - 1)]
+    bmesh.ops.spin(bm, geom=verts + edges, cent=(0, 0, 0), axis=(0, 0, 1), angle=math.tau, steps=steps, use_merge=True)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return finish(obj, material, bevel=bevel, smooth_angle=smooth_angle)
+
+
+def bmesh_object(name, bm, materials):
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for material in materials:
+        mesh.materials.append(material)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def frustum(p0, p1, r0, r1, material, sides=14):
+    """A tapered round limb between two Three.js points (r0 at p0, r1 at p1)."""
+    a, b = T(*p0), T(*p1)
+    direction = b - a
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=sides, radius1=r0, radius2=r1, depth=direction.length, end_fill_type='NGON', location=(a + b) / 2
+    )
+    obj = bpy.context.active_object
+    obj.rotation_euler = direction.to_track_quat('Z', 'Y').to_euler()
+    obj.data.materials.append(material)
+    bpy.ops.object.shade_smooth()
+    parts.append(obj)
+    return obj
+
+
+def add_part(obj):
+    """Register an object built elsewhere so `export` picks it up."""
+    parts.append(obj)
+
+
+def export(path, offset_x=0.0):
+    """Join the parts per material, export a GLB, then park the result beside the others so the
+    saved .blend shows every model at once."""
+    global parts
+    by_material = {}
+    for obj in parts:
+        by_material.setdefault(obj.data.materials[0].name, []).append(obj)
+    stem = Path(path).stem
+    exported = []
+    for material_name, objs in by_material.items():
+        bpy.ops.object.select_all(action='DESELECT')
+        for obj in objs:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        bpy.ops.object.join()
+        joined = bpy.context.active_object
+        joined.name = f'{stem}-{material_name}'
+        joined.data.name = joined.name
+        bpy.ops.object.origin_set(type='ORIGIN_CURSOR')  # the cursor sits at the world origin
+        exported.append(joined)
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in exported:
+        obj.select_set(True)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=str(path), export_format='GLB', export_apply=True, export_yup=True, use_selection=True
+    )
+    print('Exported', path)
+    for obj in exported:
+        obj.location.x += offset_x
+    parts = []
