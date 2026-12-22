@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { canWalk, chairPosition, roomAt, roomCenter, roomSign } from '../shared/layout.js';
 import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atrium.js';
+import { POSTERS, POSTER_SIZE } from '../shared/posters.js';
+import { makePosterTexture } from './poster-texture.js';
 
 const mat = (color, options = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.82, ...options });
@@ -500,6 +502,31 @@ export class HallWorld {
     scene.add(sprig);
     for (let i = 0; i < meeting.capacity; i++) this.targets.push(chair(scene, meeting, i));
     plant(scene, s * 15.6, z - 3.8, 0.8, 2);
+    // Two long wall posters, side by side on the wall to the right of the entrance, that can be
+    // read up close. Someone facing that wall sees the Steps on the left, the Traditions on the right.
+    const posterWallZ = z + 4.95;
+    POSTERS.forEach((poster, index) => {
+      const x = center.x + (index === 0 ? 1.55 : -1.55);
+      addModel(scene, '/models/poster.glb', {
+        x,
+        y: 2.75,
+        z: posterWallZ,
+        rotationY: Math.PI,
+        faces: { PosterFace: makePosterTexture(poster, POSTERS) },
+      });
+      const target = box(
+        scene,
+        POSTER_SIZE.width,
+        POSTER_SIZE.height,
+        0.3,
+        x,
+        2.75,
+        posterWallZ - 0.15,
+        new THREE.MeshBasicMaterial({ visible: false }),
+      );
+      target.userData = { type: 'poster', meeting, posterId: poster.id };
+      this.targets.push(target);
+    });
     box(scene, 0.17, 0.55, 9.9, s * 16.8, 0.3, z, palette.wood);
     if (meeting.zoomId) {
       box(scene, 0.17, 2.3, 4.4, s * 16.7, 2.6, z, palette.black);
@@ -722,6 +749,7 @@ export class HallWorld {
     }
     if (target.type === 'chair') this.callbacks.onSeat?.(target.meeting, target.index);
     if (target.type === 'screen') this.callbacks.onScreen?.(target.meeting);
+    if (target.type === 'poster') this.callbacks.onPoster?.(target.meeting, target.posterId);
     if (target.type === 'tree-seat' && !this.room)
       this.callbacks.onTreeSeat?.(target.treeId, target.index);
     if (target.type === 'reading') this.callbacks.onRead?.();
@@ -836,9 +864,14 @@ export class HallWorld {
       this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
       const hit = this.raycaster
         .intersectObjects(this.targets)
-        .find((hit) => hit.distance < (hit.object.userData.type === 'screen' ? 7 : 3));
+        .find(
+          (hit) => hit.distance < (['screen', 'poster'].includes(hit.object.userData.type) ? 7 : 3),
+        );
       this.currentTarget = hit?.object.userData || null;
-      if (this.currentTarget?.type === 'chair' && this.currentTarget.meeting.id !== room)
+      if (
+        ['chair', 'poster'].includes(this.currentTarget?.type) &&
+        this.currentTarget.meeting.id !== room
+      )
         this.currentTarget = null;
       if (!this.currentTarget && this.seated === null) {
         const nearby = this.meetings.find(
@@ -874,13 +907,15 @@ export class HallWorld {
           ? `${this.openDoors.has(target.meeting.id) ? 'Close' : 'Open'} ${target.meeting.name}`
           : target?.type === 'chair'
             ? 'Take a seat'
-            : target?.type === 'screen'
-              ? 'Open Zoom meeting'
-              : target?.type === 'tree-seat'
-                ? 'Sit under the tree'
-                : target?.type === 'reading'
-                  ? 'Sit & read the Big Book'
-                  : '';
+            : target?.type === 'poster'
+              ? `Read ${POSTERS.find((poster) => poster.id === target.posterId)?.short}`
+              : target?.type === 'screen'
+                ? 'Open Zoom meeting'
+                : target?.type === 'tree-seat'
+                  ? 'Sit under the tree'
+                  : target?.type === 'reading'
+                    ? 'Sit & read the Big Book'
+                    : '';
       if (hint !== this.lastHint) {
         this.lastHint = hint;
         this.callbacks.onHint?.(hint);

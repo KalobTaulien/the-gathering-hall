@@ -37,6 +37,7 @@ import ZoomRoom from './ZoomRoom.jsx';
 import ReadingLibrary from './ReadingLibrary.jsx';
 import { AtriumMusic } from './atrium-music.js';
 import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atrium.js';
+import { POSTERS } from '../shared/posters.js';
 
 function HallMark({ small = false }) {
   return (
@@ -82,6 +83,22 @@ function Modal({ title, eyebrow, onClose, children, wide = false, className = ''
       </div>
       {children}
     </dialog>
+  );
+}
+
+function PosterModal({ poster, other, onSwitch, onClose }) {
+  return (
+    <Modal title={poster.title} eyebrow="ON THE WALL" className="poster-modal" onClose={onClose}>
+      <ol className="poster-text">
+        {poster.items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ol>
+      <button className="text-button poster-switch" onClick={() => onSwitch(other.id)}>
+        Read {other.short}
+        <ArrowRight size={15} />
+      </button>
+    </Modal>
   );
 }
 
@@ -151,6 +168,7 @@ export default function App() {
     [directory, setDirectory] = useState(false);
   const [modal, setModal] = useState(null),
     [hint, setHint] = useState(''),
+    [posterId, setPosterId] = useState('steps'),
     [toast, setToast] = useState('');
   const [meetings, setMeetings] = useState([]),
     [guests, setGuests] = useState([]),
@@ -289,6 +307,11 @@ export default function App() {
         onStand: () => handlers.current.stand(),
         onScreen: (meeting) => {
           if (roomRef.current === meeting.id) setModal('zoom');
+        },
+        onPoster: (meeting, id) => {
+          if (roomRef.current !== meeting.id) return;
+          setPosterId(id);
+          setModal('poster');
         },
         onPosition: (p) => {
           setPosition(p);
@@ -1225,6 +1248,15 @@ export default function App() {
             </div>
           </div>
         </Modal>
+      )}
+      {modal === 'poster' && room && (
+        <PosterModal
+          key={posterId}
+          poster={POSTERS.find((poster) => poster.id === posterId)}
+          other={POSTERS.find((poster) => poster.id !== posterId)}
+          onSwitch={setPosterId}
+          onClose={() => setModal(null)}
+        />
       )}
       {modal === 'meeting-info' && room && (
         <Modal title={room.name} eyebrow="ABOUT THIS MEETING" onClose={() => setModal(null)}>

@@ -154,6 +154,45 @@ test('two participants exchange WebRTC audio and release media on leaving', asyn
   await context.close();
 });
 
+test('the Steps and Traditions posters can be read up close from inside a room', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await enter(page, 'Poster');
+  await visit(page, 'A New Day', 'Enter room');
+  // The posters hang on the wall to the side of the entrance; turn until one is in the crosshair.
+  const hint = page.locator('.interaction-hint');
+  await expect
+    .poll(
+      async () => {
+        await page.keyboard.down('ArrowLeft');
+        await page.waitForTimeout(400);
+        await page.keyboard.up('ArrowLeft');
+        await page.waitForTimeout(400);
+        return (await hint.count()) ? await hint.innerText() : '';
+      },
+      { timeout: 120_000, intervals: [0] },
+    )
+    .toMatch(/Read the Twelve (Steps|Traditions)/);
+  await page.screenshot({ path: 'test-results/room-posters.png', animations: 'disabled' });
+  await page.keyboard.press('e');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('listitem')).toHaveCount(12);
+  const first = await dialog.getByRole('heading').innerText();
+  expect(first).toMatch(/^The Twelve (Steps|Traditions) of Cocaine Anonymous$/);
+  // The other poster is one click away.
+  await dialog.getByRole('button', { name: /^Read the Twelve/ }).click();
+  const second = await dialog.getByRole('heading').innerText();
+  expect(second).not.toBe(first);
+  await expect(dialog.getByRole('listitem')).toHaveCount(12);
+  await page.screenshot({ path: 'test-results/poster-text.png', animations: 'disabled' });
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('mobile entry and accessible room navigation', async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },

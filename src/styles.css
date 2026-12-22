@@ -1240,6 +1240,32 @@ kbd {
 .soft-note > svg {
   flex-shrink: 0;
 }
+.modal.poster-modal {
+  width: min(760px, calc(100vw - 32px));
+}
+.poster-modal .modal-heading h2 {
+  font-size: 30px;
+}
+.poster-text {
+  margin: 26px 0 8px;
+  padding-left: 2.1em;
+  font-size: 18px;
+  line-height: 1.62;
+  color: #3a473d;
+}
+.poster-text li {
+  padding-left: 0.35em;
+  margin-bottom: 0.7em;
+}
+.poster-text li::marker {
+  color: #5f7a48;
+  font-weight: 700;
+}
+.poster-switch {
+  width: 100%;
+  margin-top: 14px;
+  gap: 8px;
+}
 .leave-content > p {
   font-size: 12px;
   line-height: 1.8;
