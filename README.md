@@ -47,12 +47,20 @@ Both atrium trees have wooden circular benches with four reservable places each.
 
 The catalog is a checked-in snapshot, not a crawler: update the JSON when A.A. changes its links, then rebuild for production. Literature belongs to Alcoholics Anonymous World Services, Inc.; this project is not affiliated with or endorsed by A.A.
 
-## Chair model
+## Blender models
 
-The meeting-room chairs are modelled in Blender, not built in Three.js. [blender/make_chair.py](blender/make_chair.py) generates the chair (saved as `blender/chair.blend`) and exports `public/models/chair.glb`, which the hall loads at runtime. The cushions use a neutral "Fabric" material that is tinted with each meeting's colour. To regenerate it:
+The meeting-room chairs and the atrium tree areas are modelled in Blender, not built in Three.js. Each script in [blender/](blender/) generates its model, saves a `.blend` next to it, and exports a `.glb` into `public/models/`, which the hall loads at runtime.
+
+| Script                                             | Output                          | Notes                                                                                      |
+| -------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------ |
+| [make_chair.py](blender/make_chair.py)             | `public/models/chair.glb`       | Cushions use a neutral "Fabric" material that is tinted with each meeting's colour.        |
+| [make_atrium_tree.py](blender/make_atrium_tree.py) | `public/models/atrium-tree.glb` | Planter, tree and the circular bench. Seats sit on the 1.7 m radius in `shared/atrium.js`. |
+
+To regenerate a model:
 
 ```bash
 blender --background --python blender/make_chair.py -- public/models/chair.glb blender/chair.blend
+blender --background --python blender/make_atrium_tree.py -- public/models/atrium-tree.glb blender/atrium-tree.blend
 ```
 
 (The `bpy` pip module works too: `python -m venv .venv && .venv/bin/pip install bpy`, then run the script with that interpreter.)

@@ -106,13 +106,18 @@ function plant(parent, x, z, scale = 1, variant = 0) {
   return group;
 }
 
-// The chair is modelled in Blender (blender/make_chair.py) and exported to public/models/chair.glb.
+// Models are built in Blender (see blender/) and exported to public/models. The chair is modelled in Blender (blender/make_chair.py) and exported to public/models/chair.glb.
 // Its cushions use a neutral "Fabric" material that is tinted per meeting room.
-let chairModel;
-function loadChairModel() {
-  chairModel ||= new GLTFLoader().loadAsync('/models/chair.glb').then((gltf) => gltf.scene);
-  return chairModel;
+const modelCache = new Map();
+function loadModel(url) {
+  if (!modelCache.has(url))
+    modelCache.set(
+      url,
+      new GLTFLoader().loadAsync(url).then((gltf) => gltf.scene),
+    );
+  return modelCache.get(url);
 }
+const loadChairModel = () => loadModel('/models/chair.glb');
 const chairMaterials = new Map();
 function chairMaterial(source, tint) {
   const key = `${source.name}:${source.name === 'Fabric' ? tint : ''}`;
@@ -276,37 +281,26 @@ export class HallWorld {
     plant(scene, -4.1, -18.3, 1.05);
     plant(scene, 4.1, -18.3, 1.05, 1);
     for (const tree of ATRIUM_TREES) {
-      cylinder(scene, 1.35, 1.35, 0.7, tree.x, 0.35, tree.z, palette.stone, 48);
-      plant(scene, tree.x, tree.z, 1.22, tree.z);
-      // Slatted circular benches, with four reservable places around each tree.
-      for (let i = 0; i < 36; i++) {
-        const angle = (i * Math.PI * 2) / 36;
-        const slat = box(
-          scene,
-          0.26,
-          0.13,
-          0.74,
-          tree.x + Math.cos(angle) * 1.65,
-          0.48,
-          tree.z + Math.sin(angle) * 1.65,
-          palette.wood,
-          true,
-        );
-        slat.rotation.y = Math.PI / 2 - angle;
-      }
+      // The planter, tree and circular bench are one Blender model (blender/make_atrium_tree.py).
+      const treeIndex = ATRIUM_TREES.indexOf(tree);
+      loadModel('/models/atrium-tree.glb')
+        .then((model) => {
+          const visual = model.clone(true);
+          visual.position.set(tree.x, 0, tree.z);
+          // Turn each crown differently so the two trees are not identical twins.
+          const crown = visual.getObjectByName('Tree');
+          if (crown) crown.rotation.y = treeIndex * 2.4;
+          visual.traverse((object) => {
+            if (!object.isMesh) return;
+            object.castShadow = true;
+            object.receiveShadow = true;
+          });
+          scene.add(visual);
+        })
+        .catch((error) => console.error('Could not load the atrium tree model', error));
+      // Four reservable places around each bench; the visible bench comes from the model.
       for (let index = 0; index < TREE_SEAT_COUNT; index++) {
         const position = atriumSeatPosition(tree.id, index);
-        const support = box(
-          scene,
-          0.18,
-          0.42,
-          0.55,
-          position.x,
-          0.21,
-          position.z,
-          palette.darkWood,
-        );
-        support.rotation.y = position.yaw;
         const target = box(
           scene,
           1.05,
