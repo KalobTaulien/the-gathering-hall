@@ -4,6 +4,15 @@ export const ATRIUM_TREES = [
 ];
 export const TREE_SEAT_COUNT = 4;
 export const TREE_BENCH_RADIUS = 2;
+export const HALLWAY_VOICE_RANGE = 5;
+const FULL_VOLUME_DISTANCE = 1.5;
+
+export function hallwayGain(a, b) {
+  const distance = Math.hypot(a.x - b.x, a.z - b.z);
+  if (distance <= FULL_VOLUME_DISTANCE) return 1;
+  if (distance >= HALLWAY_VOICE_RANGE) return 0;
+  return ((HALLWAY_VOICE_RANGE - distance) / (HALLWAY_VOICE_RANGE - FULL_VOLUME_DISTANCE)) ** 2;
+}
 
 export function atriumSeatPosition(treeId, index, standing = false) {
   const tree = ATRIUM_TREES.find((item) => item.id === treeId);

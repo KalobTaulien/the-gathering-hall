@@ -771,6 +771,12 @@ kbd {
   color: #2f7046;
   background: #e2efde;
 }
+.nearby-count {
+  display: block;
+  font-size: 9px;
+  font-weight: 400;
+  white-space: nowrap;
+}
 .room-panel {
   position: absolute;
   left: 34px;

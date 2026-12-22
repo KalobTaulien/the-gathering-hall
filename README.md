@@ -145,7 +145,11 @@ References: [Zoom Component View](https://developers.zoom.us/docs/meeting-sdk/we
 
 ## WebRTC voice
 
-Rooms without a Zoom ID use a peer-to-peer audio mesh, with Socket.IO carrying signaling only. Audio does not pass through the application server. Joining starts muted; **Listen only** receives audio without requesting microphone access. Unmute explicitly enables the microphone. Leaving audio, changing rooms, leaving the hall, or disconnecting closes peer connections, removes audio elements, and stops microphone tracks.
+In the atrium, select **Join hallway audio** or press **M** to listen without granting microphone access. **Unmute** or press **M** again to talk. The nearby count includes everyone in range who joined audio, including silent listeners. Use the speaker-off button to disconnect.
+
+Hallway voices play at full volume within 1.5 metres, fade as people move apart, and cut off at 5 metres. The server uses each pair's positions, including tree seats, to open and close their connection. Returning within range reconnects automatically while both are on hallway audio. Anyone can walk into earshot. For a confidential conversation, use a private channel.
+
+Entering any meeting disconnects hallway audio. In rooms without a Zoom ID, everyone on room audio hears each other at the same level regardless of distance. Joining starts muted. The listen-only option skips microphone access until you unmute. Leaving audio, changing rooms, leaving the hall, or disconnecting closes peer connections, removes audio elements, and stops microphone tracks.
 
 Public STUN is included for development. Configure a TURN service for reliable communication across restrictive networks:
 
@@ -157,7 +161,7 @@ TURN_CREDENTIAL=your-provider-credential
 
 The RTC configuration endpoint requires the guest's private session token. For public deployments, use short-lived TURN credentials from your provider; the example environment configuration is intended for development or controlled deployments. Peer-to-peer connections may reveal participants' network addresses to one another. A TURN-only topology can be configured when your group's privacy requirements call for it. See [WebRTC TURN guidance](https://webrtc.org/getting-started/turn-server).
 
-The mesh is intended for small groups. Every connected participant has a connection to every other audio participant. Larger gatherings should use an SFU or Zoom.
+The WebRTC mesh is intended for small groups. The application server handles signaling and proximity updates. Audio travels between peers, with TURN relay when needed. Larger gatherings should use an SFU or Zoom.
 
 ## Deployment and scope
 

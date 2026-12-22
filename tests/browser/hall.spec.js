@@ -68,12 +68,12 @@ test('welcome, doors, walking, seating, directory, and Zoom example', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('two participants exchange WebRTC audio and release media on leaving', async ({ browser }) => {
-  // Two software-rendered (SwiftShader) pages of the full 3D hall: allow generous headroom.
-  test.setTimeout(150_000);
+async function audioTestContext(browser) {
   const context = await browser.newContext({
     permissions: ['microphone'],
     viewport: { width: 1440, height: 1000 },
+    // Two simultaneous software-rendered scenes need less GPU time at lower resolution.
+    deviceScaleFactor: 0.4,
   });
   await context.addInitScript(() => {
     const OriginalPeer = window.RTCPeerConnection;
@@ -85,6 +85,7 @@ test('two participants exchange WebRTC audio and release media on leaving', asyn
       }
     };
     window.__testStreams = [];
+    if (!navigator.mediaDevices) return;
     const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async (...args) => {
       const stream = await getUserMedia(...args);
@@ -92,6 +93,87 @@ test('two participants exchange WebRTC audio and release media on leaving', asyn
       return stream;
     };
   });
+  return context;
+}
+
+test('hallway audio fades, disconnects at distance and reconnects only outside rooms', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const context = await audioTestContext(browser);
+  await context.addInitScript(() => {
+    const createGain = AudioContext.prototype.createGain;
+    AudioContext.prototype.createGain = function () {
+      const node = createGain.call(this);
+      window.__gain = node.gain;
+      window.__meter = this.createAnalyser();
+      node.connect(window.__meter);
+      return node;
+    };
+  });
+  const speaker = await context.newPage();
+  await enter(speaker, 'Speaker');
+  await speaker.getByRole('button', { name: 'Join hallway audio' }).click();
+  await expect(speaker.getByText('0 nearby')).toBeVisible();
+  expect(await speaker.evaluate(() => window.__testStreams.length)).toBe(0);
+  await speaker.keyboard.press('m');
+  await expect(speaker.getByRole('button', { name: /Mic on/ })).toBeVisible();
+  const listener = await context.newPage();
+  await listener.bringToFront();
+  await enter(listener, 'Listener');
+  await listener.getByRole('button', { name: 'Join hallway audio' }).click();
+  await expect(listener.getByText('1 nearby')).toBeVisible();
+  await expect
+    .poll(
+      () =>
+        listener.evaluate(() => {
+          const samples = new Float32Array(window.__meter.fftSize);
+          window.__meter.getFloatTimeDomainData(samples);
+          return samples.some((value) => Math.abs(value) > 0.001);
+        }),
+      { timeout: 15000, intervals: [50] },
+    )
+    .toBe(true);
+  expect(await listener.evaluate(() => window.__gain.value)).toBe(1);
+  expect(await listener.locator('audio').evaluate((audio) => audio.muted)).toBe(true);
+  await listener.keyboard.down('w');
+  try {
+    await expect
+      .poll(() => listener.evaluate(() => window.__gain.value), {
+        timeout: 30000,
+        intervals: [100],
+      })
+      .toBeLessThan(0.7);
+  } finally {
+    await listener.keyboard.up('w');
+  }
+  expect(await listener.evaluate(() => window.__gain.value)).toBeGreaterThan(0);
+  await visit(listener, 'A New Day', 'Go to door');
+  for (const page of [speaker, listener]) {
+    await expect(page.getByText('0 nearby')).toBeVisible();
+    await expect(page.locator('audio')).toHaveCount(0);
+    expect(await page.evaluate(() => window.__testPeers[0].connectionState)).toBe('closed');
+  }
+  await speaker.bringToFront();
+  await visit(speaker, 'A New Day', 'Go to door');
+  await expect
+    .poll(() => listener.evaluate(() => window.__testPeers[1]?.connectionState), { timeout: 15000 })
+    .toBe('connected');
+  await visit(speaker, 'A New Day');
+  await expect(speaker.getByRole('button', { name: 'Join room audio' })).toBeVisible();
+  expect(await speaker.evaluate(() => window.__testStreams[0].getAudioTracks()[0].readyState)).toBe(
+    'ended',
+  );
+  await expect(listener.getByText('0 nearby')).toBeVisible();
+  await listener.getByRole('button', { name: 'Disconnect hallway audio' }).click();
+  await expect(listener.getByRole('button', { name: 'Join hallway audio' })).toBeVisible();
+  await context.close();
+});
+
+test('two participants exchange WebRTC audio and release media on leaving', async ({ browser }) => {
+  // Two software-rendered (SwiftShader) pages of the full 3D hall: allow generous headroom.
+  test.setTimeout(150_000);
+  const context = await audioTestContext(browser);
   const first = await context.newPage(),
     second = await context.newPage();
   await first.bringToFront();
@@ -208,7 +290,13 @@ test('mobile entry and accessible room navigation', async ({ browser }) => {
   await page.goto('/');
   await page.screenshot({ path: 'test-results/mobile-welcome.png' });
   await enter(page, 'Mobile guest');
+  await page.getByRole('button', { name: 'Join hallway audio' }).tap();
+  await expect(page.getByRole('button', { name: 'Disconnect hallway audio' })).toBeVisible();
+  expect(
+    await page.locator('.bottom-hud').evaluate((bar) => bar.scrollWidth <= bar.clientWidth),
+  ).toBe(true);
   await visit(page, 'The Coffee Room');
+  await expect(page.getByRole('button', { name: 'Disconnect hallway audio' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'The Coffee Room', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Join room audio' })).toBeVisible();
   await page.screenshot({ path: 'test-results/mobile-room.png' });

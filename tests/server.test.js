@@ -5,6 +5,7 @@ import { io as connect } from 'socket.io-client';
 import { createHallServer } from '../server/app.js';
 import { loadConfig, validateConfig } from '../server/config.js';
 import { canWalk, roomAt } from '../shared/layout.js';
+import { hallwayGain } from '../shared/atrium.js';
 
 test('configuration rejects overlapping rooms and malformed Zoom IDs', () => {
   const config = loadConfig();
@@ -28,9 +29,7 @@ test('walking respects closed doors, walls, furniture, and open doorways', () =>
   assert.equal(roomAt(meetings, 0, 12), null);
 });
 
-test('live presence, reservations, room-scoped signaling, and cleanup', async (t) => {
-  const config = loadConfig();
-  config.meetings[0].capacity = 2;
+async function testHall(t, config = loadConfig()) {
   const server = createHallServer(config, {});
   await new Promise((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${server.httpServer.address().port}`;
@@ -46,10 +45,119 @@ test('live presence, reservations, room-scoped signaling, and cleanup', async (t
     const session = await socket.timeout(2000).emitWithAck('hall:enter', { name });
     return { socket, ...session };
   };
+  return { guest, server, url };
+}
+
+const send = (guest, event, data = {}) => guest.socket.timeout(2000).emitWithAck(event, data);
+
+test('hallway volume falls with distance in every direction and stops at five metres', () => {
+  const origin = { x: 0, z: 0 };
+  const gain = (x, z) => hallwayGain(origin, { x, z });
+  assert.equal(gain(0, 0), 1);
+  assert.equal(gain(-1.5, 0), 1);
+  assert.ok(1 > gain(0, 2) && gain(0, 2) > gain(3, 0) && gain(3, 0) > gain(0, -4));
+  assert.ok(gain(4.99, 0) > 0);
+  assert.equal(gain(3, -4), 0);
+  assert.equal(gain(0, 35), 0);
+});
+
+test(
+  'hallway links follow each pair across movement, seats and room boundaries',
+  { timeout: 8000 },
+  async (t) => {
+    const { guest, server } = await testHall(t);
+    const alice = await guest('Alice'),
+      bob = await guest('Bob'),
+      carol = await guest('Carol');
+    const nearby = (user) => server.guests.get(user.id).nearby;
+    const join = (user) => send(user, 'voice:join', { roomId: null });
+    const offers = [];
+    bob.socket.on('voice:signal', (signal) => offers.push(signal.description.sdp));
+    const offer = (sdp, linkId) =>
+      alice.socket.emit('voice:signal', {
+        to: bob.id,
+        linkId,
+        description: { type: 'offer', sdp },
+      });
+    await join(alice);
+    bob.socket.emit('position', { x: 0, z: 13, yaw: 0 });
+    await join(bob);
+    assert.equal(nearby(alice).size, 0);
+    offer('out of range');
+    // Carol is within earshot of both, but they cannot hear one another.
+    carol.socket.emit('position', { x: 0, z: 16, yaw: 0 });
+    await join(carol);
+    assert.deepEqual([...nearby(alice).keys()], [carol.id]);
+    assert.deepEqual([...nearby(bob).keys()], [carol.id]);
+    const connected = once(bob.socket, 'voice:nearby');
+    alice.socket.emit('position', { x: 0, z: 14, yaw: 0 });
+    const [{ id, gain, linkId }] = await connected;
+    assert.equal(id, alice.id);
+    assert.equal(gain, 1);
+    assert.ok(nearby(alice).get(carol.id).gain < gain);
+    offer('nearby', linkId);
+    const left = once(bob.socket, 'voice:left');
+    await send(alice, 'atrium:seat', { treeId: 'quiet-tree', index: 0 });
+    assert.deepEqual((await left)[0], { id: alice.id, linkId });
+    assert.deepEqual(offers, ['nearby']);
+    assert.equal(nearby(alice).size, 0);
+    offer('stale', linkId);
+    await send(bob, 'atrium:seat', { treeId: 'quiet-tree', index: 1 });
+    const next = nearby(alice).get(bob.id).linkId;
+    assert.notEqual(next, linkId);
+    offer('previous connection', linkId);
+    offer('reconnected', next);
+    const entering = once(bob.socket, 'voice:left');
+    await send(alice, 'room:join', { roomId: 'a-new-day' });
+    await entering;
+    assert.equal(nearby(bob).size, 0);
+    assert.ok((await join(alice)).error);
+    await send(alice, 'voice:join');
+    offer('room to hallway');
+    await send(bob, 'room:join', { roomId: 'a-new-day' });
+    await send(alice, 'seat:set', { seat: 0 });
+    await send(bob, 'seat:set', { seat: 6 });
+    assert.equal(
+      hallwayGain(server.guests.get(alice.id).position, server.guests.get(bob.id).position),
+      0,
+    );
+    assert.deepEqual((await send(bob, 'voice:join')).peers, [alice.id]);
+    const roomOffer = once(bob.socket, 'voice:signal');
+    offer('across room');
+    await roomOffer;
+    assert.deepEqual(offers, ['nearby', 'reconnected', 'across room']);
+  },
+);
+
+test(
+  'leaving hallway audio or disconnecting removes both ends of each link',
+  { timeout: 5000 },
+  async (t) => {
+    const { guest, server } = await testHall(t);
+    const alice = await guest('Alice'),
+      bob = await guest('Bob');
+    await send(alice, 'voice:join');
+    await send(bob, 'voice:join');
+    const left = once(alice.socket, 'voice:left');
+    bob.socket.emit('voice:leave');
+    assert.equal((await left)[0].id, bob.id);
+    assert.equal(server.guests.get(alice.id).nearby.size, 0);
+    assert.equal(server.guests.get(bob.id).nearby.size, 0);
+    await send(bob, 'voice:join');
+    const disconnected = once(alice.socket, 'voice:left');
+    bob.socket.disconnect();
+    assert.equal((await disconnected)[0].id, bob.id);
+    assert.equal(server.guests.get(alice.id).nearby.size, 0);
+  },
+);
+
+test('live presence, reservations, room-scoped signaling, and cleanup', async (t) => {
+  const config = loadConfig();
+  config.meetings[0].capacity = 2;
+  const { guest, server, url } = await testHall(t, config);
   const alice = await guest('Alice'),
     bob = await guest('Bob'),
     charlie = await guest('Charlie');
-  const send = (guest, event, data = {}) => guest.socket.timeout(2000).emitWithAck(event, data);
   assert.deepEqual(await send(alice, 'room:join', { roomId: 'a-new-day' }), { ok: true });
   await send(bob, 'room:join', { roomId: 'a-new-day' });
   assert.match((await send(charlie, 'room:join', { roomId: 'a-new-day' })).error, /full/);

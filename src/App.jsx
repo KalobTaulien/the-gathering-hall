@@ -36,7 +36,12 @@ import { RoomVoice } from './voice.js';
 import ZoomRoom from './ZoomRoom.jsx';
 import ReadingLibrary from './ReadingLibrary.jsx';
 import { AtriumMusic } from './atrium-music.js';
-import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atrium.js';
+import {
+  ATRIUM_TREES,
+  HALLWAY_VOICE_RANGE,
+  TREE_SEAT_COUNT,
+  atriumSeatPosition,
+} from '../shared/atrium.js';
 import { POSTERS } from '../shared/posters.js';
 
 function HallMark({ small = false }) {
@@ -228,7 +233,16 @@ export default function App() {
     socket.current = connection;
     voice.current = new RoomVoice(
       connection,
-      (updates) => setVoiceState((previous) => ({ ...previous, ...updates })),
+      (updates) => {
+        setVoiceState((previous) => ({ ...previous, ...updates }));
+        if (roomRef.current === null) {
+          if (updates.error) notify(updates.error);
+          else if (updates.status === 'connected')
+            notify(
+              `You're muted. Anyone on hallway audio within ${HALLWAY_VOICE_RANGE} metres can hear you when you unmute.`,
+            );
+        }
+      },
       () => sessionToken.current,
     );
     music.current = new AtriumMusic();
@@ -460,13 +474,24 @@ export default function App() {
     if (socket.current?.connected && roomRef.current)
       socket.current.emit('seat:set', { seat: null });
   }
+  const inAudio = voiceState.status === 'connected';
+  const micOn = inAudio && !voiceState.muted;
+  const AudioIcon = !room && !inAudio ? Headphones : micOn ? Mic : MicOff;
+  function audioLabel() {
+    if (room?.zoomId) return 'Zoom audio';
+    if (voiceState.status === 'connecting') return 'Connecting…';
+    if (!inAudio) return room ? 'Mic off' : 'Join hallway audio';
+    if (micOn) return 'Mic on';
+    return room ? 'Muted' : 'Unmute';
+  }
   function toggleAudio() {
+    if (!connected || joiningRoom || voiceState.status === 'connecting') return;
     if (room?.zoomId) {
       setModal('zoom');
       return;
     }
-    if (voiceState.status === 'connected') voice.current?.toggleMute();
-    else if (room && !joiningRoom && connected) voice.current?.join(room.id);
+    if (inAudio) voice.current?.toggleMute();
+    else voice.current?.join(roomId, !room);
   }
   function toggleMusic() {
     const enable = !musicEnabled;
@@ -1045,26 +1070,43 @@ export default function App() {
                 <span>{musicEnabled ? (room ? 'Music paused' : 'Music on') : 'Music off'}</span>
               </button>
               <button
-                className={voiceState.status === 'connected' && !voiceState.muted ? 'speaking' : ''}
+                className={micOn ? 'speaking' : ''}
                 onClick={toggleAudio}
-                disabled={!room || joiningRoom || !connected}
-                title="Microphone (M)"
+                disabled={joiningRoom || !connected || voiceState.status === 'connecting'}
+                title={
+                  !room && !inAudio
+                    ? 'Listen to nearby people. Your mic starts off (M)'
+                    : 'Microphone (M)'
+                }
               >
-                {voiceState.status === 'connected' && !voiceState.muted ? (
-                  <Mic size={17} />
-                ) : (
-                  <MicOff size={17} />
-                )}
+                <AudioIcon size={17} />
                 <span>
-                  {room?.zoomId
-                    ? 'Zoom audio'
-                    : voiceState.status === 'connected'
-                      ? voiceState.muted
-                        ? 'Muted'
-                        : 'Mic on'
-                      : 'Mic off'}
+                  {audioLabel()}
+                  {!room && inAudio && (
+                    <small className="nearby-count">{voiceState.nearby} nearby</small>
+                  )}
                 </span>
               </button>
+              {!room && inAudio && (
+                <>
+                  {voiceState.blockedAudio && (
+                    <button
+                      onClick={() => voice.current.resumeAudio()}
+                      title="Enable audio playback"
+                    >
+                      <Volume2 size={17} />
+                      Enable sound
+                    </button>
+                  )}
+                  <button
+                    onClick={() => voice.current.leave()}
+                    title="Disconnect hallway audio"
+                    aria-label="Disconnect hallway audio"
+                  >
+                    <VolumeX size={17} />
+                  </button>
+                </>
+              )}
               <button onClick={() => setModal('leave')} title="Leave hall">
                 <DoorOpen size={18} />
                 <span>Leave</span>
@@ -1242,8 +1284,9 @@ export default function App() {
             <div className="soft-note">
               <Headphones size={20} />
               <span>
-                Your microphone stays off until you join audio and unmute. Use headphones for a
-                clearer conversation.
+                Join hallway audio to listen. Unmute to talk to anyone nearby. Voices fade as you
+                walk apart and stop at {HALLWAY_VOICE_RANGE} metres. Entering a room disconnects
+                hallway audio. In a meeting, everyone on room audio hears you at the same volume.
               </span>
             </div>
           </div>

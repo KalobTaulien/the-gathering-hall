@@ -6,7 +6,7 @@ import { rateLimit } from 'express-rate-limit';
 import { SignJWT } from 'jose';
 import { publicMeeting } from './config.js';
 import { roomAt, chairPosition } from '../shared/layout.js';
-import { atriumSeatPosition } from '../shared/atrium.js';
+import { atriumSeatPosition, hallwayGain } from '../shared/atrium.js';
 
 export function createHallServer(config, env = process.env) {
   const app = express();
@@ -45,7 +45,39 @@ export function createHallServer(config, env = process.env) {
   const directory = () => config.meetings.map((m) => publicMeeting(m, membersOf(m.id)));
   const publish = () =>
     io.emit('presence', { meetings: directory(), guests: [...guests.values()].map(member) });
+  const unlink = (guest, other) => {
+    const { linkId } = guest.nearby.get(other.id);
+    guest.nearby.delete(other.id);
+    other.nearby.delete(guest.id);
+    io.to(guest.id).emit('voice:left', { id: other.id, linkId });
+    io.to(other.id).emit('voice:left', { id: guest.id, linkId });
+  };
+  // Only an in-range pair may negotiate WebRTC. Both ends share the same gain
+  // and a fresh link ID on re-entry so late ICE cannot reopen an old connection.
+  const updateNearby = (guest) => {
+    if (!guest.voice || guest.roomId !== null) return;
+    for (const other of guests.values()) {
+      if (other === guest || !other.voice || other.roomId !== null) continue;
+      const gain = hallwayGain(guest.position, other.position);
+      let link = guest.nearby.get(other.id);
+      if (!gain) {
+        if (link) unlink(guest, other);
+        continue;
+      }
+      if (link?.gain === gain) continue;
+      const initiate = !link;
+      if (!link) {
+        link = { linkId: randomUUID(), gain };
+        guest.nearby.set(other.id, link);
+        other.nearby.set(guest.id, link);
+      }
+      link.gain = gain;
+      io.to(other.id).emit('voice:nearby', { id: guest.id, ...link });
+      io.to(guest.id).emit('voice:nearby', { id: other.id, ...link, initiate });
+    }
+  };
   const leaveVoice = (guest) => {
+    for (const id of guest.nearby.keys()) unlink(guest, guests.get(id));
     if (guest.voice && guest.roomId) io.to(guest.roomId).emit('voice:left', { id: guest.id });
     guest.voice = false;
     guest.muted = true;
@@ -139,6 +171,7 @@ export function createHallServer(config, env = process.env) {
         sessionToken,
         name,
         roomId: null,
+        nearby: new Map(),
         voice: false,
         muted: true,
         seat: null,
@@ -224,6 +257,7 @@ export function createHallServer(config, env = process.env) {
         guest.atriumSeat = { treeId: data.treeId, index: data.index };
         guest.position = position;
       }
+      updateNearby(guest);
       ack({ ok: true });
       publish();
     });
@@ -236,7 +270,9 @@ export function createHallServer(config, env = process.env) {
       if (Math.abs(x) > 17 || z < -20 || z > 22 || Math.abs(yaw) > 1000) return;
       const located = roomAt(config.meetings, x, z);
       if (located?.id !== (guest.roomId || undefined)) return;
+      const moved = x !== guest.position.x || z !== guest.position.z;
       guest.position = { x, z, yaw };
+      if (moved) updateNearby(guest);
       lastPosition = Date.now();
       socket.broadcast.volatile.emit('position', { id: guest.id, position: guest.position });
     });
@@ -244,14 +280,19 @@ export function createHallServer(config, env = process.env) {
       ack = typeof ack === 'function' ? ack : () => {};
       const guest = guests.get(socket.id),
         meeting = guest && getMeeting(guest.roomId);
-      if (!meeting || meeting.zoomId)
-        return ack({ error: 'Hall audio is only available in voice rooms.' });
-      const peers = membersOf(guest.roomId)
-        .filter((g) => g.voice && g.id !== guest.id)
-        .map((g) => g.id);
+      if (!guest || (data?.roomId !== undefined && data.roomId !== guest.roomId))
+        return ack({ error: 'Enter this space before joining audio.' });
+      if (meeting?.zoomId)
+        return ack({ error: 'Hall audio is only available in the hallway and voice rooms.' });
+      const peers = meeting
+        ? membersOf(guest.roomId)
+            .filter((g) => g.voice && g.id !== guest.id)
+            .map((g) => g.id)
+        : [];
       guest.voice = true;
       guest.muted = true;
       ack({ peers });
+      updateNearby(guest);
       publish();
     });
     socket.on('voice:leave', () => {
@@ -274,8 +315,10 @@ export function createHallServer(config, env = process.env) {
       if (
         !sender?.voice ||
         !target?.voice ||
-        !sender.roomId ||
+        sender === target ||
         sender.roomId !== target.roomId ||
+        (sender.roomId === null && !sender.nearby.has(target.id)) ||
+        sender.nearby.get(target.id)?.linkId !== data.linkId ||
         getMeeting(sender.roomId)?.zoomId
       )
         return;
@@ -295,6 +338,7 @@ export function createHallServer(config, env = process.env) {
       io.to(target.id).emit('voice:signal', {
         from: sender.id,
         roomId: sender.roomId,
+        linkId: data.linkId,
         description: data.description,
         candidate: data.candidate,
       });
