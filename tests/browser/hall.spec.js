@@ -170,8 +170,10 @@ test('the Steps and Traditions posters can be read up close from inside a room',
   await expect
     .poll(
       async () => {
+        // Hold long enough to span a few frames: software-rendered test browsers draw only a
+        // couple of frames a second in a room.
         await page.keyboard.down('ArrowLeft');
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(1200);
         await page.keyboard.up('ArrowLeft');
         await page.waitForTimeout(400);
         return (await hint.count()) ? await hint.innerText() : '';

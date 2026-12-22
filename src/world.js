@@ -23,7 +23,6 @@ const palette = {
   brass: mat('#bbaa72', { metalness: 0.65, roughness: 0.32 }),
   black: mat('#26372f'),
   rug: mat('#a2a88a'),
-  glass: mat('#d1e6e4', { transparent: true, opacity: 0.16, metalness: 0.15 }),
 };
 
 const stoneGrain = makeStoneTexture();
@@ -58,9 +57,8 @@ function makeTextTexture(text, subtext, width, height, options = {}) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = options.color || '#f5efdd';
-  const logo = options.logo;
-  const textX = logo ? options.textX || 640 : 512;
-  const textWidth = logo ? options.textWidth || 640 : 920;
+  const textX = 512;
+  const textWidth = 920;
   let size = options.fontSize || 72;
   ctx.font = `500 ${size}px Georgia`;
   while (ctx.measureText(text).width > textWidth && size > 25) {
@@ -76,16 +74,6 @@ function makeTextTexture(text, subtext, width, height, options = {}) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  if (logo) {
-    // The logo loads asynchronously; paint it onto the panel once it arrives.
-    const image = new Image();
-    image.onload = () => {
-      const logoSize = canvas.height * 0.82;
-      ctx.drawImage(image, 50, (canvas.height - logoSize) / 2, logoSize, logoSize);
-      texture.needsUpdate = true;
-    };
-    image.src = logo;
-  }
   return texture;
 }
 function textPanel(parent, text, subtext, width, height, x, y, z, rotation = 0, options = {}) {
@@ -116,6 +104,7 @@ const loadChairModel = () => loadModel('/models/chair.glb');
 // glTF cannot carry everything we want (soft glass, a warm glow that ignores the lighting).
 // `faces` maps a material name to a canvas texture: the model's text panels (signs, plaques) are
 // drawn by the hall, so the same model can carry a different name each time.
+// `shadow: false` stops the model casting shadows (for things the sun cannot reach anyway).
 // `tint` maps a material name to a colour: those materials are copied and recoloured, so one model
 // can take each meeting room's colour.
 const tintedMaterials = new Map();
@@ -131,7 +120,7 @@ function tintedMaterial(source, color) {
 function addModel(
   parent,
   url,
-  { x = 0, y = 0, z = 0, rotationY = 0, faces = {}, tint = {}, grain = {} } = {},
+  { x = 0, y = 0, z = 0, rotationY = 0, faces = {}, tint = {}, grain = {}, shadow = true } = {},
 ) {
   loadModel(url)
     .then((model) => {
@@ -156,7 +145,7 @@ function addModel(
             object.material.needsUpdate = true;
           }
         }
-        object.castShadow = object.material.name !== 'Glass';
+        object.castShadow = shadow && object.material.name !== 'Glass';
         object.receiveShadow = true;
         if (object.material.name === 'Glass') {
           object.material.transparent = true;
@@ -175,7 +164,7 @@ function addModel(
 // {x, z, rotationY, scaleX, color}; the models used here (the wall trim bays) are one metre long
 // and are stretched along x to fit. A model's "Accent" material is painted per placement with
 // `color`.
-function addInstances(parent, url, placements) {
+function addInstances(parent, url, placements, { castShadow = false } = {}) {
   if (!placements.length) return;
   loadModel(url)
     .then((model) => {
@@ -206,6 +195,7 @@ function addInstances(parent, url, placements) {
         instances.instanceMatrix.needsUpdate = true;
         if (instances.instanceColor) instances.instanceColor.needsUpdate = true;
         instances.receiveShadow = true;
+        instances.castShadow = castShadow;
         instances.frustumCulled = false;
         parent.add(instances);
       });
@@ -350,7 +340,16 @@ export class HallWorld {
     // (blender/make_architecture.py). This slab under them shows through the grout lines.
     box(scene, 35, 0.2, 44, 0, -0.13, 1, mat('#aaa28e'));
     addModel(scene, '/models/atrium-floor.glb', { grain: { Tile: stoneGrain } });
-    // A high atrium with open skylights and repeated timber rafters.
+    // A high pitched glass roof on king-post timber trusses (blender/make_roof.py): the ridge,
+    // purlins, glazing and the gable over the back wall are one model, and one truss model is
+    // repeated every 3 m.
+    addModel(scene, '/models/atrium-roof.glb');
+    addInstances(
+      scene,
+      '/models/atrium-truss.glb',
+      Array.from({ length: 15 }, (_, k) => ({ x: 0, z: -20 + 3 * k })),
+      { castShadow: true },
+    );
     for (const x of [-5.9, 5.9]) {
       box(scene, 0.3, 0.4, 43, x, 5.5, 1, palette.wood, true);
       for (const z of [-19, -6, 6, 19]) {
@@ -358,30 +357,10 @@ export class HallWorld {
         box(scene, 0.7, 0.14, 0.74, x, 0.07, z, palette.stone);
       }
     }
-    for (let z = -20; z <= 22; z += 3) {
-      box(scene, 12, 0.25, 0.2, 0, 5.7, z, palette.wood, true);
-      box(scene, 12, 0.08, 2.8, 0, 5.95, z + 1.5, palette.glass);
-    }
-    for (const x of [-3.5, 0, 3.5]) box(scene, 0.09, 0.12, 43, x, 5.82, 1, palette.darkWood);
     box(scene, 12, 6, 0.3, 0, 3, -20.2, palette.plaster);
-    textPanel(
-      scene,
-      'We\u2019re Here and We\u2019re Free\u2122',
-      'A little hope goes a long way',
-      9,
-      3,
-      0,
-      3.5,
-      -20,
-      0,
-      {
-        background: '#e7e4d9',
-        color: '#3f5546',
-        subColor: '#747b67',
-        fontSize: 72,
-        logo: '/ca-logo.png',
-      },
-    );
+    // A large C.A. logo in relief above the reception desk, traced from public/ca-logo.png
+    // (blender/make_logo.py).
+    addModel(scene, '/models/ca-logo.glb', { z: -20.05, shadow: false });
     // The welcome desk and the two potted trees beside it are one Blender model
     // (blender/make_reception.py); the hall paints the plaque on the desk front.
     addModel(scene, '/models/reception.glb', {
@@ -444,7 +423,8 @@ export class HallWorld {
     // Warm suspended lights make the scale of the hall legible.
     for (const z of [14, 0, -14])
       for (const x of [-3.8, 3.8]) {
-        cylinder(scene, 0.015, 0.015, 1.1, x, 5, z, palette.black, 8);
+        // The cord runs up to the purlin above (its underside is PENDANT_Y in make_roof.py).
+        cylinder(scene, 0.015, 0.015, 6.41 - 4.5, x, (6.41 + 4.5) / 2, z, palette.black, 8);
         cylinder(scene, 0.36, 0.62, 0.24, x, 4.38, z, palette.brass);
         cylinder(
           scene,
@@ -723,7 +703,13 @@ export class HallWorld {
     const light = new THREE.PointLight('#fff0cf', 18, 14, 2);
     light.position.set(center.x, 4, z);
     scene.add(light);
-    cylinder(scene, 0.62, 0.85, 0.35, center.x, 4.7, z, palette.stone, 32);
+    // Coffered beams, a ceiling rose and a drum pendant over the table (blender/make_roof.py).
+    addModel(scene, '/models/room-ceiling.glb', {
+      x: center.x,
+      z,
+      rotationY: s < 0 ? Math.PI : 0,
+      shadow: false, // the flat ceiling above already keeps the sun out
+    });
   }
 
   bind() {

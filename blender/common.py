@@ -27,7 +27,7 @@ def srgb_to_linear(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-def hex_material(name, hex_color, roughness, metallic=0.0, emission=None):
+def hex_material(name, hex_color, roughness, metallic=0.0, emission=None, alpha=1.0):
     h = hex_color.lstrip('#')
     rgb = [srgb_to_linear(int(h[i : i + 2], 16) / 255) for i in (0, 2, 4)]
     mat = bpy.data.materials.new(name)
@@ -36,6 +36,9 @@ def hex_material(name, hex_color, roughness, metallic=0.0, emission=None):
     bsdf.inputs['Base Color'].default_value = (*rgb, 1)
     bsdf.inputs['Roughness'].default_value = roughness
     bsdf.inputs['Metallic'].default_value = metallic
+    if alpha < 1:
+        bsdf.inputs['Alpha'].default_value = alpha
+        mat.surface_render_method = 'BLENDED'
     if emission:
         eh = emission.lstrip('#')
         erg = [srgb_to_linear(int(eh[i : i + 2], 16) / 255) for i in (0, 2, 4)]

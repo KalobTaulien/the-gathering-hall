@@ -62,6 +62,8 @@ The meeting-room chairs, the atrium tree areas, the meeting-room doors, sconces,
 | [make_poster.py](blender/make_poster.py)             | `public/models/poster.glb`                                                                               | The hanging scroll poster (timber rods, brass finials, cord and hook). The hall paints the text from `shared/posters.js` onto its `PosterFace` quad.                                                                                                                                                      |
 | [make_room.py](blender/make_room.py)                 | `public/models/room-rug.glb`, `room-table.glb`, `room-tree.glb`, `room-tv.glb`                           | The round woven rug; the central table (walnut-banded top, turned pedestal) with a vase of flowers, a candle and books; the potted tree in each room's corner; and the wall-mounted TV with soundbar in Zoom rooms, whose `ScreenFace` the hall paints. The "Accent" material takes the meeting's colour. |
 | [make_architecture.py](blender/make_architecture.py) | `public/models/atrium-floor.glb`, `room-floor.glb`, `wall-hall.glb`, `wall-room.glb`, `wall-cornice.glb` | The atrium's limestone tiles with brass inlay and tree rings, each room's oak floor, and one-metre bays of panelled dado and crown moulding that the hall repeats along every wall (instanced). Each room's dado takes the meeting's colour. `src/surfaces.js` paints the stone, oak and plaster grain.   |
+| [make_logo.py](blender/make_logo.py)                 | `public/models/ca-logo.glb`                                                                              | The large C.A. logo on the reception wall, traced from `public/ca-logo.png` (marching squares, then extruded in relief on a cream disc with a brass rim).                                                                                                                                                 |
+| [make_roof.py](blender/make_roof.py)                 | `public/models/atrium-truss.glb`, `atrium-roof.glb`, `room-ceiling.glb`                                  | The atrium's pitched glass roof: one king-post timber truss (repeated every 3 m by the hall), the ridge, purlins, glazing bars and the back gable with its round window. Also each room's coffered ceiling with a ceiling rose and drum pendant.                                                          |
 
 To regenerate a model:
 
@@ -74,6 +76,8 @@ blender --background --python blender/make_reception.py -- public/models/recepti
 blender --background --python blender/make_poster.py -- public/models/poster.glb blender/poster.blend
 blender --background --python blender/make_room.py -- public/models blender/room.blend
 blender --background --python blender/make_architecture.py -- public/models blender/architecture.blend
+blender --background --python blender/make_logo.py -- public/ca-logo.png public/models/ca-logo.glb blender/logo.blend
+blender --background --python blender/make_roof.py -- public/models blender/roof.blend
 ```
 
 The signs, reception, poster and room scripts share helpers in [blender/common.py](blender/common.py). (The `bpy` pip module works too: `python -m venv .venv && .venv/bin/pip install bpy`, then run the script with that interpreter.)
