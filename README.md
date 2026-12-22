@@ -47,6 +47,16 @@ Both atrium trees have wooden circular benches with four reservable places each.
 
 The catalog is a checked-in snapshot, not a crawler: update the JSON when A.A. changes its links, then rebuild for production. Literature belongs to Alcoholics Anonymous World Services, Inc.; this project is not affiliated with or endorsed by A.A.
 
+## Chair model
+
+The meeting-room chairs are modelled in Blender, not built in Three.js. [blender/make_chair.py](blender/make_chair.py) generates the chair (saved as `blender/chair.blend`) and exports `public/models/chair.glb`, which the hall loads at runtime. The cushions use a neutral "Fabric" material that is tinted with each meeting's colour. To regenerate it:
+
+```bash
+blender --background --python blender/make_chair.py -- public/models/chair.glb blender/chair.blend
+```
+
+(The `bpy` pip module works too: `python -m venv .venv && .venv/bin/pip install bpy`, then run the script with that interpreter.)
+
 ## Atrium music
 
 **Music off** in the bottom toolbar starts a gentle original instrumental loop, synthesized locally with the Web Audio API. It is off by default, requires a click to start, and uses no audio downloads, streaming service, or microphone. A second toggle inside the reader lets you switch music on or off without closing your book. While seated at a tree, the volume slider adjusts its level. Music fades out and the audio context suspends inside any meeting room or when disconnected; it resumes in the atrium only if you previously enabled it. Leaving the hall closes the audio context and resets the toggle to off. Room voice and Zoom audio are separate from this background music.

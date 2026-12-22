@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { canWalk, chairPosition, roomAt, roomCenter, roomSign } from '../shared/layout.js';
 import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atrium.js';
 
@@ -105,17 +106,42 @@ function plant(parent, x, z, scale = 1, variant = 0) {
   return group;
 }
 
+// The chair is modelled in Blender (blender/make_chair.py) and exported to public/models/chair.glb.
+// Its cushions use a neutral "Fabric" material that is tinted per meeting room.
+let chairModel;
+function loadChairModel() {
+  chairModel ||= new GLTFLoader().loadAsync('/models/chair.glb').then((gltf) => gltf.scene);
+  return chairModel;
+}
+const chairMaterials = new Map();
+function chairMaterial(source, tint) {
+  const key = `${source.name}:${source.name === 'Fabric' ? tint : ''}`;
+  if (!chairMaterials.has(key)) {
+    const material = source.clone();
+    if (source.name === 'Fabric') material.color.set(tint);
+    chairMaterials.set(key, material);
+  }
+  return chairMaterials.get(key);
+}
+
 function chair(parent, meeting, index) {
   const position = chairPosition(meeting, index),
     group = new THREE.Group();
   group.position.set(position.x, 0, position.z);
   group.rotation.y = position.angle;
-  const fabric = mat(meeting.color);
-  box(group, 0.65, 0.16, 0.64, 0, 0.53, 0, fabric, true);
-  box(group, 0.66, 0.65, 0.13, 0, 0.91, 0.27, fabric, true);
-  for (const x of [-0.25, 0.25])
-    for (const z of [-0.23, 0.23]) box(group, 0.055, 0.48, 0.055, x, 0.24, z, palette.darkWood);
-  for (const x of [-0.35, 0.35]) box(group, 0.075, 0.075, 0.61, x, 0.73, 0, palette.wood);
+  loadChairModel()
+    .then((model) => {
+      const visual = model.clone(true);
+      visual.traverse((object) => {
+        if (!object.isMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+        object.material = chairMaterial(object.material, meeting.color);
+      });
+      group.add(visual);
+    })
+    .catch((error) => console.error('Could not load the chair model', error));
+  // An invisible box keeps the chair easy to aim at and click.
   const target = box(
     group,
     0.8,
