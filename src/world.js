@@ -43,21 +43,34 @@ function textPanel(parent, text, subtext, width, height, x, y, z, rotation = 0, 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = options.color || '#f5efdd';
+  const logo = options.logo;
+  const textX = logo ? options.textX || 640 : 512;
+  const textWidth = logo ? options.textWidth || 640 : 920;
   let size = options.fontSize || 72;
   ctx.font = `500 ${size}px Georgia`;
-  while (ctx.measureText(text).width > 920 && size > 25) {
+  while (ctx.measureText(text).width > textWidth && size > 25) {
     size -= 2;
     ctx.font = `500 ${size}px Georgia`;
   }
-  ctx.fillText(text, 512, canvas.height * (subtext ? 0.42 : 0.5));
+  ctx.fillText(text, textX, canvas.height * (subtext ? 0.42 : 0.5));
   if (subtext) {
     ctx.font = '500 25px sans-serif';
     ctx.fillStyle = options.subColor || '#d0d4ba';
-    ctx.fillText(subtext.toUpperCase(), 512, canvas.height * 0.73);
+    ctx.fillText(subtext.toUpperCase(), textX, canvas.height * 0.73);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
+  if (logo) {
+    // The logo loads asynchronously; paint it onto the panel once it arrives.
+    const image = new Image();
+    image.onload = () => {
+      const logoSize = canvas.height * 0.82;
+      ctx.drawImage(image, 50, (canvas.height - logoSize) / 2, logoSize, logoSize);
+      texture.needsUpdate = true;
+    };
+    image.src = logo;
+  }
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(width, height),
     new THREE.MeshBasicMaterial({ map: texture }),
@@ -207,15 +220,21 @@ export class HallWorld {
     box(scene, 12, 6, 0.3, 0, 3, -20.2, palette.plaster);
     textPanel(
       scene,
-      'One day at a time.',
+      'We\u2019re Here and We\u2019re Free\u2122',
       'A little hope goes a long way',
-      7,
-      2.1,
+      9,
+      3,
       0,
       3.5,
       -20,
       0,
-      { background: '#e7e4d9', color: '#3f5546', subColor: '#747b67', fontSize: 88 },
+      {
+        background: '#e7e4d9',
+        color: '#3f5546',
+        subColor: '#747b67',
+        fontSize: 72,
+        logo: '/ca-logo.png',
+      },
     );
     box(scene, 4.8, 1.08, 1.5, 0, 0.54, -18, palette.wood, true);
     box(scene, 5, 0.12, 1.7, 0, 1.13, -18, palette.stone);
