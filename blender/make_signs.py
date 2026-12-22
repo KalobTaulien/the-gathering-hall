@@ -4,7 +4,7 @@ Run headless with Blender (or the `bpy` pip module):
 
     blender --background --python blender/make_signs.py -- public/models blender/signs.blend
 
-Writes door-sign.glb and room-plaque.glb into the given folder.
+Writes door-sign.glb, room-plaque.glb and reading-sign.glb into the given folder.
 
 Conventions
 - Origin at the centre of the sign on the wall face; the sign projects toward -x and its face looks
@@ -12,6 +12,9 @@ Conventions
 - The face is a quad with the material "SignFace". The hall replaces that material with a canvas
   texture holding the room's name (the UVs run 0..1 with the image upright).
 - Face sizes match the old flat panels: 4.7 x 0.96 m for the door sign, 1.1 x 0.66 m for the plaque.
+- reading-sign.glb is the little "Sit. Read. Breathe." garden sign that stands in the soil of the
+  atrium planters: origin where the stakes meet the soil, facing +z, with a 1.1 x 0.36 m face
+  tilted back a few degrees. Its face is also a "SignFace" quad.
 """
 
 import sys
@@ -84,6 +87,42 @@ c.export(out_dir / 'door-sign.glb', offset_x=4)
 
 build_sign(face_w=1.1, face_h=0.66, border=0.06, depth=0.06, cornice=False)
 c.export(out_dir / 'room-plaque.glb', offset_x=12)
+
+# ---------------------------------------------------------------- Garden reading sign ----
+import math  # noqa: E402
+
+TILT = -math.radians(8)  # a rotation about x that leans the top of the board away from the viewer
+PIVOT_Y, PIVOT_Z = 0.55, 0.04
+
+
+def tilt(x, y, z):
+    """Rotate a Three.js point about the board's centre line (the x axis through the pivot)."""
+    dy, dz = y - PIVOT_Y, z - PIVOT_Z
+    return (x, PIVOT_Y + dy * math.cos(TILT) - dz * math.sin(TILT), PIVOT_Z + dy * math.sin(TILT) + dz * math.cos(TILT))
+
+
+def tilted_cube(name, size, center, material, bevel=0.0, segments=2):
+    return c.cube(name, size, tilt(*center), material, bevel=bevel, segments=segments, rotation=(TILT, 0, 0))
+
+
+FW, FH, BORDER = 1.1, 0.36, 0.04
+# Two pointed stakes that push into the soil.
+for sx in (-1, 1):
+    c.cube('Stake', (0.055, 0.95, 0.03), (sx * 0.43, 0.275, 0.0), TIMBER, bevel=0.006, segments=1)
+    c.cube('StakeTip', (0.04, 0.1, 0.022), (sx * 0.43, -0.25, 0.0), TIMBER, bevel=0.004, segments=1, rotation=(0, 0, 0))
+# The board: backing, frame, face and brass studs, all tilted together.
+tilted_cube('Backing', (FW + 2 * BORDER - 0.02, FH + 2 * BORDER - 0.02, 0.025), (0, PIVOT_Y, 0.03), BACKING)
+tilted_cube('FrameTop', (FW + 2 * BORDER, BORDER, 0.04), (0, PIVOT_Y + FH / 2 + BORDER / 2, 0.04), TIMBER, bevel=0.01)
+tilted_cube('FrameBottom', (FW + 2 * BORDER, BORDER, 0.04), (0, PIVOT_Y - FH / 2 - BORDER / 2, 0.04), TIMBER, bevel=0.01)
+for sx in (-1, 1):
+    tilted_cube('FrameSide', (BORDER, FH, 0.04), (sx * (FW / 2 + BORDER / 2), PIVOT_Y, 0.04), TIMBER, bevel=0.01)
+    for sy in (-1, 1):
+        px, py, pz = tilt(sx * (FW / 2 + BORDER / 2), PIVOT_Y + sy * (FH / 2 + BORDER / 2), 0.064)
+        c.sphere('Stud', 0.011, (px, py, pz), BRASS, segments=10, rings=6)
+fz = 0.052
+corners = [(-FW / 2, PIVOT_Y - FH / 2), (FW / 2, PIVOT_Y - FH / 2), (FW / 2, PIVOT_Y + FH / 2), (-FW / 2, PIVOT_Y + FH / 2)]
+c.quad('Face', *[tilt(x, y, fz) for x, y in corners], FACE)
+c.export(out_dir / 'reading-sign.glb', offset_x=16)
 
 if blend_path:
     bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)

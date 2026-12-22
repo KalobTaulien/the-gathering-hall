@@ -88,30 +88,6 @@ function textPanel(parent, text, subtext, width, height, x, y, z, rotation = 0, 
   return mesh;
 }
 
-function plant(parent, x, z, scale = 1, variant = 0) {
-  const group = new THREE.Group();
-  group.position.set(x, 0, z);
-  group.scale.setScalar(scale);
-  parent.add(group);
-  cylinder(group, 0.72, 0.58, 0.68, 0, 0.34, 0, palette.stone);
-  cylinder(group, 0.65, 0.65, 0.05, 0, 0.69, 0, mat('#655d43'));
-  cylinder(group, 0.065, 0.12, 2.6, 0, 1.9, 0, palette.darkWood, 9);
-  const greens = ['#516b41', '#6f8450', '#83905e', '#435f3e'];
-  for (let i = 0; i < 18; i++) {
-    const a = i * 2.4 + variant,
-      radius = 0.35 + (i % 4) * 0.18;
-    const leaf = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.55 + (i % 3) * 0.09, 1),
-      mat(greens[i % 4]),
-    );
-    leaf.position.set(Math.cos(a) * radius, 2.3 + (i % 5) * 0.28, Math.sin(a) * radius);
-    leaf.scale.set(1, 0.85, 1);
-    leaf.castShadow = true;
-    group.add(leaf);
-  }
-  return group;
-}
-
 // Models are built in Blender (see blender/) and exported to public/models. The chair is modelled in Blender (blender/make_chair.py) and exported to public/models/chair.glb.
 // Its cushions use a neutral "Fabric" material that is tinted per meeting room.
 const modelCache = new Map();
@@ -128,7 +104,19 @@ const loadChairModel = () => loadModel('/models/chair.glb');
 // glTF cannot carry everything we want (soft glass, a warm glow that ignores the lighting).
 // `faces` maps a material name to a canvas texture: the model's text panels (signs, plaques) are
 // drawn by the hall, so the same model can carry a different name each time.
-function addModel(parent, url, { x = 0, y = 0, z = 0, rotationY = 0, faces = {} } = {}) {
+// `tint` maps a material name to a colour: those materials are copied and recoloured, so one model
+// can take each meeting room's colour.
+const tintedMaterials = new Map();
+function tintedMaterial(source, color) {
+  const key = `${source.name}:${color}`;
+  if (!tintedMaterials.has(key)) {
+    const material = source.clone();
+    material.color.set(color);
+    tintedMaterials.set(key, material);
+  }
+  return tintedMaterials.get(key);
+}
+function addModel(parent, url, { x = 0, y = 0, z = 0, rotationY = 0, faces = {}, tint = {} } = {}) {
   loadModel(url)
     .then((model) => {
       const visual = model.clone(true);
@@ -143,6 +131,8 @@ function addModel(parent, url, { x = 0, y = 0, z = 0, rotationY = 0, faces = {} 
           object.castShadow = false;
           return;
         }
+        if (tint[object.material.name])
+          object.material = tintedMaterial(object.material, tint[object.material.name]);
         object.castShadow = object.material.name !== 'Glass';
         object.receiveShadow = true;
         if (object.material.name === 'Glass') {
@@ -356,18 +346,18 @@ export class HallWorld {
         target.userData = { type: 'tree-seat', treeId: tree.id, index };
         this.targets.push(target);
       }
-      textPanel(
-        scene,
-        'Sit. Read. Breathe.',
-        'BIG BOOK READING SPOT',
-        1.5,
-        0.38,
-        tree.x,
-        0.96,
-        tree.z + 1.36,
-        0,
-        { background: '#415c4b', fontSize: 85 },
-      );
+      // A little garden sign pushed into the planter's soil, facing the front of the hall.
+      addModel(scene, '/models/reading-sign.glb', {
+        x: tree.x,
+        y: 0.6,
+        z: tree.z + 0.95,
+        faces: {
+          SignFace: makeTextTexture('Sit. Read. Breathe.', 'BIG BOOK READING SPOT', 1.1, 0.36, {
+            background: '#415c4b',
+            fontSize: 85,
+          }),
+        },
+      });
     }
     // Warm suspended lights make the scale of the hall legible.
     for (const z of [14, 0, -14])
@@ -415,7 +405,6 @@ export class HallWorld {
       s = roomSign(meeting),
       z = meeting.position,
       center = roomCenter(meeting);
-    const accent = mat(meeting.color);
     box(scene, 10.8, 0.05, 9.8, s * 11.4, 0, z, mat('#c3b49b'));
     for (let i = -5; i <= 5; i++)
       box(scene, 0.018, 0.006, 9.8, s * 11.4 + i, 0.03, z, mat('#afa18a'));
@@ -488,20 +477,20 @@ export class HallWorld {
       z: z - 2,
       rotationY: s < 0 ? Math.PI : 0,
     });
-    // A round woven rug and a low central table anchor each meeting circle.
-    cylinder(scene, 4.05, 4.05, 0.025, center.x, 0.04, z, mat('#d7d0b8'), 64);
-    const rugRing = new THREE.Mesh(new THREE.TorusGeometry(3.85, 0.022, 6, 64), accent);
-    rugRing.rotation.x = Math.PI / 2;
-    rugRing.position.set(center.x, 0.057, z);
-    scene.add(rugRing);
-    cylinder(scene, 0.8, 0.8, 0.08, center.x, 0.48, z, palette.wood, 32);
-    cylinder(scene, 0.34, 0.43, 0.45, center.x, 0.23, z, palette.darkWood);
-    cylinder(scene, 0.13, 0.1, 0.27, center.x, 0.65, z, palette.stone);
-    const sprig = new THREE.Mesh(new THREE.IcosahedronGeometry(0.21, 1), accent);
-    sprig.position.set(center.x, 0.94, z);
-    scene.add(sprig);
+    // The woven rug and low central table, and the potted tree in the corner, are Blender models
+    // (blender/make_room.py). Their "Accent" material takes this meeting's colour.
+    addModel(scene, '/models/room-rug.glb', {
+      x: center.x,
+      z,
+      tint: { Accent: meeting.color },
+    });
     for (let i = 0; i < meeting.capacity; i++) this.targets.push(chair(scene, meeting, i));
-    plant(scene, s * 15.6, z - 3.8, 0.8, 2);
+    addModel(scene, '/models/room-tree.glb', {
+      x: s * 15.6,
+      z: z - 3.8,
+      rotationY: s * 0.9,
+      tint: { Accent: meeting.color },
+    });
     // Two long wall posters, side by side on the wall to the right of the entrance, that can be
     // read up close. Someone facing that wall sees the Steps on the left, the Traditions on the right.
     const posterWallZ = z + 4.95;

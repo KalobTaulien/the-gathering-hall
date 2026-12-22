@@ -18,6 +18,7 @@ async function visit(page, name, action = 'Enter room') {
 }
 
 test('welcome, doors, walking, seating, directory, and Zoom example', async ({ page }) => {
+  test.setTimeout(150_000); // software-rendered 3D scene: keep generous headroom
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
@@ -68,6 +69,8 @@ test('welcome, doors, walking, seating, directory, and Zoom example', async ({ p
 });
 
 test('two participants exchange WebRTC audio and release media on leaving', async ({ browser }) => {
+  // Two software-rendered (SwiftShader) pages of the full 3D hall: allow generous headroom.
+  test.setTimeout(150_000);
   const context = await browser.newContext({
     permissions: ['microphone'],
     viewport: { width: 1440, height: 1000 },

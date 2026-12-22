@@ -22,9 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402
-import bmesh  # noqa: E402
 import common as c  # noqa: E402
-from mathutils import Matrix, Vector  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
 glb_path = argv[0] if argv else 'reception.glb'
@@ -103,66 +101,10 @@ for i in range(7):
 
 
 # ===================================================================== TREES ===========
-def potted_tree(cx, cz, height_scale=1.0):
-    def P(x, y, z):
-        return (cx + x, y, cz + z)
-
-    # Tapered stone pot with a rolled rim, soil and a few pebbles.
-    pot = c.lathe(
-        'PotShell',
-        [(0, 0), (0.48, 0), (0.58, 0.04), (0.73, 0.6), (0.78, 0.6), (0.78, 0.7), (0.66, 0.7), (0.66, 0.62), (0, 0.62)],
-        POT,
-        bevel=0.008,
-    )
-    pot.location = c.T(cx, 0, cz)
-    soil = c.lathe('Soil', [(0, 0.68), (0.2, 0.67), (0.66, 0.62), (0, 0.62)], SOIL, steps=32, smooth_angle=60)
-    soil.location = c.T(cx, 0, cz)
-    for _ in range(6):
-        a = rng.uniform(0, math.tau)
-        r = rng.uniform(0.25, 0.55)
-        c.sphere('Pebble', rng.uniform(0.03, 0.05), P(math.cos(a) * r, 0.655, math.sin(a) * r), POT, scale=(1.2, 0.6, 1))
-
-    # Trunk: a gentle S-curve from the soil to the crown, plus a few branches.
-    pts = [P(0, 0.58, 0), P(0.05 * rng.choice((-1, 1)), 1.2, 0.03), P(-0.04, 1.85, 0.05), P(0.02, 2.45 * height_scale, 0)]
-    radii = [0.12, 0.1, 0.082, 0.06]
-    for i in range(3):
-        c.frustum(pts[i], pts[i + 1], radii[i], radii[i + 1], BARK, sides=12)
-    c.frustum(P(0, 0.56, 0), P(0, 0.9, 0), 0.19, 0.12, BARK, sides=12)
-    base_a = rng.uniform(0, math.tau)
-    for k in range(4):
-        a = base_a + k * math.tau / 4
-        c.frustum(P(0, 1.95 + 0.1 * (k % 2), 0), P(math.cos(a) * 0.75, 2.7 * height_scale, math.sin(a) * 0.75), 0.05, 0.025, BARK, sides=8)
-
-    # Crown: lumpy faceted clusters, deeper greens underneath and lighter toward the top.
-    bm = bmesh.new()
-
-    def blob(center, size):
-        result = bmesh.ops.create_icosphere(
-            bm, subdivisions=2, radius=size, matrix=Matrix.Translation(c.T(*center)) @ Matrix.Diagonal((1, 1, 0.82, 1))
-        )
-        for v in result['verts']:
-            v.co += Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * size * 0.07
-        t = min(max((center[1] - 2.0) / 1.7, 0), 1)
-        weights = [3 * (1 - t) + 0.3, 2.5, 1.5 + 2 * t, 0.2 + 2.2 * t]
-        shade = rng.choices(range(4), weights=weights)[0]
-        for f in {f for v in result['verts'] for f in v.link_faces}:
-            f.material_index = shade
-
-    h = height_scale
-    for height, spread, size, count in [(2.1, 0.95, 0.4, 9), (2.5, 0.8, 0.42, 8), (2.9, 0.58, 0.4, 6), (3.25, 0.32, 0.36, 4)]:
-        phase = rng.uniform(0, math.tau)
-        for i in range(count):
-            a = phase + i * math.tau / count + rng.uniform(-0.15, 0.15)
-            r = spread * rng.uniform(0.88, 1.08)
-            blob((cx + math.cos(a) * r, height * h + rng.uniform(-0.08, 0.08), cz + math.sin(a) * r), size * rng.uniform(0.9, 1.1))
-    for height in (2.45, 2.85):
-        blob((cx + rng.uniform(-0.08, 0.08), height * h, cz + rng.uniform(-0.08, 0.08)), 0.58)
-    blob((cx + 0.02, 3.55 * h, cz - 0.02), 0.34)
-    crown = c.bmesh_object('Crown', bm, LEAVES)
-    return crown
-
-
-crowns = [potted_tree(-4.1, -0.3), potted_tree(4.1, -0.3, 0.94)]
+crowns = [
+    c.potted_tree(rng, -4.1, -0.3, POT, SOIL, BARK, LEAVES),
+    c.potted_tree(rng, 4.1, -0.3, POT, SOIL, BARK, LEAVES, height_scale=0.94),
+]
 for crown in crowns:
     c.add_part(crown)
 

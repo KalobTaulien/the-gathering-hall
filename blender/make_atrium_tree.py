@@ -136,6 +136,9 @@ for i in range(15):
     a = rng.uniform(0, math.tau)
     r = rng.uniform(0.45, 1.08)
     size = rng.uniform(0.15, 0.26)
+    # Keep a clear patch of soil at the front (Three.js +z, Blender -y) for the reading sign.
+    if math.hypot(math.cos(a) * r, math.sin(a) * r + 0.95) < 0.62:
+        r = 0.42
     center = Vector((math.cos(a) * r, math.sin(a) * r, 0.62))
     result = bmesh.ops.create_icosphere(
         cover, subdivisions=2, radius=size, matrix=Matrix.Translation(center) @ Matrix.Diagonal((1, 1, 0.7, 1))
@@ -157,6 +160,8 @@ for i in range(9):
     a = rng.uniform(0, math.tau)
     r = rng.uniform(0.55, 1.12)
     size = rng.uniform(0.05, 0.09)
+    if math.hypot(math.cos(a) * r, math.sin(a) * r + 0.95) < 0.5:
+        r = 0.45
     center = Vector((math.cos(a) * r, math.sin(a) * r, 0.63))
     result = bmesh.ops.create_icosphere(
         cover, subdivisions=1, radius=size, matrix=Matrix.Translation(center) @ Matrix.Diagonal((1.2, 1, 0.65, 1))
