@@ -24,6 +24,7 @@ import {
   MousePointer2,
   Music2,
   Navigation,
+  Smartphone,
   ShieldCheck,
   Users,
   Video,
@@ -43,6 +44,7 @@ import {
   atriumSeatPosition,
 } from '../shared/atrium.js';
 import { POSTERS } from '../shared/posters.js';
+import { APP_LINKS } from '../shared/app-links.js';
 
 function HallMark({ small = false }) {
   return (
@@ -174,6 +176,7 @@ export default function App() {
   const [modal, setModal] = useState(null),
     [hint, setHint] = useState(''),
     [posterId, setPosterId] = useState('steps'),
+    [phoneOpen, setPhoneOpen] = useState(false),
     [toast, setToast] = useState('');
   const [meetings, setMeetings] = useState([]),
     [guests, setGuests] = useState([]),
@@ -322,6 +325,7 @@ export default function App() {
         onScreen: (meeting) => {
           if (roomRef.current === meeting.id) setModal('zoom');
         },
+        onPhoneView: setPhoneOpen,
         onPoster: (meeting, id) => {
           if (roomRef.current !== meeting.id) return;
           setPosterId(id);
@@ -348,8 +352,8 @@ export default function App() {
   }, [config]);
 
   useEffect(() => {
-    world.current?.pause(Boolean(modal || directory));
-  }, [modal, directory]);
+    world.current?.pause(Boolean(modal || directory || phoneOpen));
+  }, [modal, directory, phoneOpen]);
 
   useEffect(() => {
     music.current?.setPlaying(musicEnabled && entered && connected && !roomId).catch((error) => {
@@ -772,13 +776,31 @@ export default function App() {
             )}
           </div>
           <div className={`crosshair ${locked ? 'visible' : ''}`} />
-          {hint && !directory && !modal && (
+          {phoneOpen && (
+            <>
+              <div className="phone-backdrop" aria-hidden="true" />
+              <section className="phone-panel" aria-label="Get the C.A. Meeting Finder app">
+                <a href={APP_LINKS.ios} target="_blank" rel="noopener noreferrer">
+                  <Smartphone size={16} />
+                  iOS · App Store
+                </a>
+                <a href={APP_LINKS.android} target="_blank" rel="noopener noreferrer">
+                  <Smartphone size={16} />
+                  Android · Google Play
+                </a>
+                <button className="text-button" onClick={() => world.current?.closePhone()}>
+                  Put the phone down<span>ESC</span>
+                </button>
+              </section>
+            </>
+          )}
+          {hint && !directory && !modal && !phoneOpen && (
             <button className="interaction-hint" onClick={() => world.current?.interact()}>
               <kbd>E</kbd>
               {hint}
             </button>
           )}
-          {!locked && !directory && !modal && !worldError && !atriumSeat && (
+          {!locked && !directory && !modal && !phoneOpen && !worldError && !atriumSeat && (
             <button className="look-prompt" onClick={() => world.current?.lock()}>
               <MousePointer2 size={15} />
               Click the hall to look around<span>ESC to release your cursor</span>

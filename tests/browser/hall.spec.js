@@ -280,6 +280,51 @@ test('the Steps and Traditions posters can be read up close from inside a room',
   expect(errors).toEqual([]);
 });
 
+test('the phone on the table floats up to show the iOS and Android links', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await enter(page, 'Phone');
+  await visit(page, 'A New Day', 'Enter room');
+  // The phone stands on the table in the middle of the room: look steeply down at it, then walk
+  // forward until it is in the crosshair.
+  await page.evaluate(() => {
+    const canvas = document.querySelector('canvas');
+    const touch = (y) => new Touch({ identifier: 1, target: canvas, clientX: 400, clientY: y });
+    const fire = (type, touches) =>
+      canvas.dispatchEvent(new TouchEvent(type, { touches, bubbles: true, cancelable: true }));
+    fire('touchstart', [touch(200)]);
+    fire('touchmove', [touch(330)]); // drag down: look down about 0.65 rad
+    fire('touchend', []);
+  });
+  // Keep walking and watch for the hint (a key tap shorter than a frame would be missed by the
+  // slow software-rendered test browser).
+  const hint = page.locator('.interaction-hint');
+  await page.keyboard.down('KeyW');
+  await expect
+    .poll(async () => ((await hint.count()) ? await hint.innerText() : ''), {
+      timeout: 120_000,
+      intervals: [100],
+    })
+    .toMatch(/Meeting Finder app/);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('e');
+  const panel = page.getByRole('region', { name: 'Get the C.A. Meeting Finder app' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('link', { name: /iOS/ })).toHaveAttribute(
+    'href',
+    'https://apps.apple.com/us/app/c-a-meeting-finder/id6504262893',
+  );
+  await expect(panel.getByRole('link', { name: /Android/ })).toHaveAttribute(
+    'href',
+    'https://play.google.com/store/apps/details?id=com.caitcommittee.camobileappdemo',
+  );
+  await page.screenshot({ path: 'test-results/phone-open.png', animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('mobile entry and accessible room navigation', async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },

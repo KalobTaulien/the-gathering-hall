@@ -22,21 +22,22 @@ npm start
 
 ## Controls
 
-| Action                                        | Control                                |
-| --------------------------------------------- | -------------------------------------- |
-| Walk                                          | W / A / S / D                          |
-| Walk and turn with the keyboard               | Arrow keys                             |
-| Look around                                   | Click the scene, then move the mouse   |
-| Release the cursor                            | Escape                                 |
-| Open/close a door, sit, or open a Zoom screen | E or click while looking at the object |
-| Walk briskly                                  | Hold Shift while walking               |
-| Little hop                                    | Space bar                              |
-| Read a wall poster up close                   | Look at it in a room, then E or click  |
-| Stand up                                      | W or the Stand up button               |
-| Meeting directory                             | F or Meetings                          |
-| Join audio / toggle mute                      | M or the audio button                  |
-| Read beneath a tree                           | Sit at its bench, then E or Sit & read |
-| Relaxing atrium music                         | Music on/off in the bottom toolbar     |
+| Action                                        | Control                                          |
+| --------------------------------------------- | ------------------------------------------------ |
+| Walk                                          | W / A / S / D                                    |
+| Walk and turn with the keyboard               | Arrow keys                                       |
+| Look around                                   | Click the scene, then move the mouse             |
+| Release the cursor                            | Escape                                           |
+| Open/close a door, sit, or open a Zoom screen | E or click while looking at the object           |
+| Walk briskly                                  | Hold Shift while walking                         |
+| Little hop                                    | Space bar                                        |
+| Read a wall poster up close                   | Look at it in a room, then E or click            |
+| Pick up the phone to get the C.A. app         | Look at it, then E or click (Esc to put it down) |
+| Stand up                                      | W or the Stand up button                         |
+| Meeting directory                             | F or Meetings                                    |
+| Join audio / toggle mute                      | M or the audio button                            |
+| Read beneath a tree                           | Sit at its bench, then E or Sit & read           |
+| Relaxing atrium music                         | Music on/off in the bottom toolbar               |
 
 On touch devices, drag the scene to look and use the onscreen arrows to walk. The directory offers both **Go to door** and **Enter room** shortcuts. If WebGL is unavailable, the directory and audio remain usable.
 
@@ -65,6 +66,7 @@ The meeting-room chairs, the atrium tree areas, the meeting-room doors, sconces,
 | [make_logo.py](blender/make_logo.py)                 | `public/models/ca-logo.glb`                                                                              | The large C.A. logo on the reception wall, traced from `public/ca-logo.png` (marching squares, then extruded in relief on a cream disc with a brass rim).                                                                                                                                                 |
 | [make_roof.py](blender/make_roof.py)                 | `public/models/atrium-truss.glb`, `atrium-roof.glb`, `room-ceiling.glb`                                  | The atrium's pitched glass roof: one king-post timber truss (repeated every 3 m by the hall), the ridge, purlins, glazing bars and a gable with its round window over each end wall. Also each room's coffered ceiling with a ceiling rose and drum pendant.                                              |
 | [make_lights.py](blender/make_lights.py)             | `public/models/hall-pendant.glb`                                                                         | The atrium's pendant lights: brass canopy, cord with collars, turned finial, a green bell-dome shade with cream lining and brass bands, and a glowing globe.                                                                                                                                              |
+| [make_phone.py](blender/make_phone.py)               | `public/models/phone.glb`, `phone-stand.glb`                                                             | The mobile phone and its walnut dock that stand on every room table and the reception desk. The hall paints the phone's `ScreenFace` (an idle screen, then iOS / Android buttons when it is picked up).                                                                                                   |
 
 To regenerate a model:
 
@@ -80,6 +82,7 @@ blender --background --python blender/make_architecture.py -- public/models blen
 blender --background --python blender/make_logo.py -- public/ca-logo.png public/models/ca-logo.glb blender/logo.blend
 blender --background --python blender/make_roof.py -- public/models blender/roof.blend
 blender --background --python blender/make_lights.py -- public/models/hall-pendant.glb blender/lights.blend
+blender --background --python blender/make_phone.py -- public/models blender/phone.blend
 ```
 
 The signs, reception, poster and room scripts share helpers in [blender/common.py](blender/common.py). (The `bpy` pip module works too: `python -m venv .venv && .venv/bin/pip install bpy`, then run the script with that interpreter.)

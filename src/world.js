@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { canWalk, chairPosition, roomAt, roomCenter, roomSign } from '../shared/layout.js';
 import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atrium.js';
 import { POSTERS, POSTER_SIZE } from '../shared/posters.js';
+import { APP_LINKS } from '../shared/app-links.js';
+import { makePhoneScreen } from './phone-texture.js';
 import { makePosterTexture } from './poster-texture.js';
 import { makePlasterTexture, makeStoneTexture, makeWoodTexture, scaleBoxUVs } from './surfaces.js';
 
@@ -221,6 +223,34 @@ function wallBays(list, { axis, at, from, to, normal, color }) {
     });
   }
 }
+// The phone (blender/make_phone.py) is dressed with a canvas screen: the idle screen while it sits
+// in its dock, and the iOS / Android buttons once it has been picked up.
+const PHONE_DOCK = { y: 0.0857, z: -0.0331, tilt: (22 * Math.PI) / 180 }; // centre of a docked phone
+const PHONE_VIEW_DISTANCE = 0.55; // how far in front of the eyes the picked-up phone floats
+const PHONE_VIEW_SCALE = 2.4; // enlarged so the screen is easy to read
+let phoneScreens = null;
+function getPhoneScreens() {
+  if (!phoneScreens)
+    phoneScreens = { idle: makePhoneScreen('idle'), open: makePhoneScreen('open') };
+  return phoneScreens;
+}
+// Clones the phone model and puts `screen` (a canvas texture) on its ScreenFace. Returns the clone
+// and the screen mesh.
+async function createPhone(screen) {
+  const model = (await loadModel('/models/phone.glb')).clone(true);
+  let screenMesh = null;
+  model.traverse((object) => {
+    if (!object.isMesh) return;
+    object.castShadow = true;
+    object.receiveShadow = true;
+    if (object.material.name === 'ScreenFace') {
+      object.material = new THREE.MeshBasicMaterial({ map: screen });
+      object.castShadow = false;
+      screenMesh = object;
+    }
+  });
+  return { model, screenMesh };
+}
 const chairMaterials = new Map();
 function chairMaterial(source, tint) {
   const key = `${source.name}:${source.name === 'Fabric' ? tint : ''}`;
@@ -279,6 +309,7 @@ export class HallWorld {
     this.openDoors = new Set();
     this.doors = [];
     this.targets = [];
+    this.phoneView = null;
     this.avatars = new Map();
     this.seated = null;
     this.atriumSeat = null;
@@ -375,6 +406,8 @@ export class HallWorld {
         }),
       },
     });
+    // The phone on the desk, facing visitors.
+    this.addPhone({ x: 0.3, y: 1.18, z: -17.82, rotationY: 0 });
     for (const tree of ATRIUM_TREES) {
       // The planter, tree and circular bench are one Blender model (blender/make_atrium_tree.py).
       const treeIndex = ATRIUM_TREES.indexOf(tree);
@@ -616,6 +649,14 @@ export class HallWorld {
       rotationY: s < 0 ? Math.PI : 0,
       tint: { Accent: meeting.color },
     });
+    // A phone in a dock on the table, turned toward the door, that opens the app links.
+    this.addPhone({
+      x: center.x - s * 0.42,
+      y: 0.5,
+      z: z - 0.05,
+      rotationY: (-s * Math.PI) / 2,
+      meeting,
+    });
     for (let i = 0; i < meeting.capacity; i++) this.targets.push(chair(scene, meeting, i));
     addModel(scene, '/models/room-tree.glb', {
       x: s * 15.6,
@@ -704,6 +745,123 @@ export class HallWorld {
     });
   }
 
+  // A phone in its dock on a table or desk. Looking at it and pressing E (or clicking) picks it up.
+  addPhone({ x, y, z, rotationY, meeting }) {
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    group.rotation.y = rotationY;
+    this.scene.add(group);
+    const spot = { group, phone: null };
+    addModel(group, '/models/phone-stand.glb');
+    createPhone(getPhoneScreens().idle.texture)
+      .then(({ model }) => {
+        model.position.set(0, PHONE_DOCK.y, PHONE_DOCK.z);
+        model.rotation.x = -PHONE_DOCK.tilt;
+        group.add(model);
+        spot.phone = model;
+      })
+      .catch((error) => console.error('Could not load the phone model', error));
+    // An invisible box over the dock keeps the phone easy to aim at and click.
+    const target = box(
+      group,
+      0.16,
+      0.18,
+      0.16,
+      0,
+      0.09,
+      -0.04,
+      new THREE.MeshBasicMaterial({ visible: false }),
+    );
+    target.userData = { type: 'phone', meeting, spot };
+    this.targets.push(target);
+  }
+
+  // Lifts the phone out of its dock and floats it up in front of the viewer, screen showing the
+  // iOS and Android buttons. Clicking a button opens that store; clicking elsewhere, E or Esc puts
+  // the phone back.
+  async openPhone(spot) {
+    if (this.phoneView || !spot.phone) return;
+    const { model, screenMesh } = await createPhone(getPhoneScreens().open.texture);
+    if (this.phoneView) return;
+    const float = new THREE.Group();
+    float.add(model);
+    spot.phone.updateWorldMatrix(true, false);
+    const startPos = new THREE.Vector3(),
+      startQuat = new THREE.Quaternion(),
+      startScale = new THREE.Vector3();
+    spot.phone.matrixWorld.decompose(startPos, startQuat, startScale);
+    float.position.copy(startPos);
+    float.quaternion.copy(startQuat);
+    this.scene.add(float);
+    spot.phone.visible = false;
+    this.phoneView = {
+      spot,
+      float,
+      screen: screenMesh,
+      startPos,
+      startQuat,
+      t: 0,
+      dir: 1,
+    };
+    this.currentTarget = null;
+    this.callbacks.onPhoneView?.(true);
+  }
+  closePhone() {
+    const view = this.phoneView;
+    if (!view || view.dir < 0) return;
+    view.dir = -1;
+    this.callbacks.onPhoneView?.(false);
+  }
+  updatePhone(dt, time) {
+    const view = this.phoneView;
+    if (!view) return;
+    if (!this.active) this.closePhone();
+    view.t = THREE.MathUtils.clamp(view.t + (view.dir * dt) / 0.8, 0, 1);
+    if (view.dir < 0 && view.t === 0) {
+      this.scene.remove(view.float);
+      view.spot.phone.visible = true;
+      this.phoneView = null;
+      return;
+    }
+    const e = view.t < 0.5 ? 4 * view.t ** 3 : 1 - (-2 * view.t + 2) ** 3 / 2;
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    const goal = this.camera.position.clone().addScaledVector(forward, PHONE_VIEW_DISTANCE);
+    goal.y += 0.03; // a touch above the eye line, clear of the links below
+    view.float.position.lerpVectors(view.startPos, goal, e);
+    view.float.position.y += Math.sin(Math.PI * e) * 0.12; // a little arc up out of the dock
+    // Face the viewer, with a slow, gentle sway once it has arrived.
+    const sway = e === 1 ? Math.sin(time * 1.4) * 0.025 : 0;
+    const goalQuat = this.camera.quaternion
+      .clone()
+      .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(sway * 0.6, sway, 0)));
+    view.float.quaternion.slerpQuaternions(view.startQuat, goalQuat, e);
+    view.float.scale.setScalar(THREE.MathUtils.lerp(1, PHONE_VIEW_SCALE, e));
+  }
+  // A click while the phone is held: a button on the screen opens its store, anywhere else puts
+  // the phone away.
+  phoneClick(event) {
+    const view = this.phoneView;
+    if (!view || view.t < 0.9 || view.dir < 0) return;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.raycaster.setFromCamera(
+      new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      ),
+      this.camera,
+    );
+    const hit = this.raycaster.intersectObject(view.float, true)[0];
+    if (!hit) return this.closePhone();
+    if (hit.object !== view.screen || !hit.uv) return;
+    // The screen's UVs run from the top-left of the canvas.
+    const { buttons } = getPhoneScreens().open;
+    const x = hit.uv.x * 512,
+      y = hit.uv.y * Math.round((512 * 0.1491) / 0.0671);
+    for (const [id, b] of Object.entries(buttons))
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)
+        window.open(APP_LINKS[id], '_blank', 'noopener,noreferrer');
+  }
+
   bind() {
     this.onResize = () => this.resize();
     window.addEventListener('resize', this.onResize);
@@ -723,6 +881,7 @@ export class HallWorld {
     };
     document.addEventListener('mousemove', this.onMove);
     this.onKeyDown = (e) => {
+      if (this.phoneView && ['Escape', 'KeyE'].includes(e.code)) return this.closePhone();
       if (!this.active || this.inputPaused || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))
         return;
       if (
@@ -756,7 +915,8 @@ export class HallWorld {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
-    this.onClick = () => {
+    this.onClick = (e) => {
+      if (this.phoneView) return this.phoneClick(e);
       if (this.active && !this.inputPaused) {
         if (this.locked) this.interact();
         else this.lock();
@@ -890,6 +1050,7 @@ export class HallWorld {
     if (target.type === 'chair') this.callbacks.onSeat?.(target.meeting, target.index);
     if (target.type === 'screen') this.callbacks.onScreen?.(target.meeting);
     if (target.type === 'poster') this.callbacks.onPoster?.(target.meeting, target.posterId);
+    if (target.type === 'phone') this.openPhone(target.spot);
     if (target.type === 'tree-seat' && !this.room)
       this.callbacks.onTreeSeat?.(target.treeId, target.index);
     if (target.type === 'reading') this.callbacks.onRead?.();
@@ -1009,7 +1170,8 @@ export class HallWorld {
         );
       this.currentTarget = hit?.object.userData || null;
       if (
-        ['chair', 'poster'].includes(this.currentTarget?.type) &&
+        ['chair', 'poster', 'phone'].includes(this.currentTarget?.type) &&
+        this.currentTarget.meeting &&
         this.currentTarget.meeting.id !== room
       )
         this.currentTarget = null;
@@ -1047,20 +1209,23 @@ export class HallWorld {
           ? `${this.openDoors.has(target.meeting.id) ? 'Close' : 'Open'} ${target.meeting.name}`
           : target?.type === 'chair'
             ? 'Take a seat'
-            : target?.type === 'poster'
-              ? `Read ${POSTERS.find((poster) => poster.id === target.posterId)?.short}`
-              : target?.type === 'screen'
-                ? 'Open Zoom meeting'
-                : target?.type === 'tree-seat'
-                  ? 'Sit under the tree'
-                  : target?.type === 'reading'
-                    ? 'Sit & read the Big Book'
-                    : '';
+            : target?.type === 'phone'
+              ? 'Get the C.A. Meeting Finder app'
+              : target?.type === 'poster'
+                ? `Read ${POSTERS.find((poster) => poster.id === target.posterId)?.short}`
+                : target?.type === 'screen'
+                  ? 'Open Zoom meeting'
+                  : target?.type === 'tree-seat'
+                    ? 'Sit under the tree'
+                    : target?.type === 'reading'
+                      ? 'Sit & read the Big Book'
+                      : '';
       if (hint !== this.lastHint) {
         this.lastHint = hint;
         this.callbacks.onHint?.(hint);
       }
     }
+    this.updatePhone(dt, time);
     for (const door of this.doors) {
       const goal = this.openDoors.has(door.meeting.id)
         ? roomSign(door.meeting) * Math.PI * 0.48

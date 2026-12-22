@@ -2353,3 +2353,50 @@ kbd {
     transition: none !important;
   }
 }
+
+/* The picked-up phone: a soft vignette round the floating 3D phone, and real links beneath it. */
+.phone-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, #1a2b2200 22%, #1a2b2299 100%);
+}
+.phone-panel {
+  position: absolute;
+  bottom: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 94%;
+  padding: 10px;
+  border-radius: 10px;
+  background: #f6f8efed;
+  backdrop-filter: blur(10px);
+  border: 1px solid #fffef1d9;
+  box-shadow: 0 6px 26px #0000002e;
+}
+.phone-panel a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 7px;
+  background: #2f5a4a;
+  color: #f5efdd;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.phone-panel a:hover,
+.phone-panel a:focus-visible {
+  background: #244638;
+}
+.phone-panel .text-button span {
+  margin-left: 8px;
+  font-size: 9px;
+  opacity: 0.6;
+}
