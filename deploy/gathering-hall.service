@@ -1,0 +1,20 @@
+[Unit]
+Description=The Gathering Hall
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/gathering-hall
+EnvironmentFile=/etc/gathering-hall.env
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=3000
+ExecStart=/usr/bin/node server/index.js
+Restart=always
+RestartSec=2
+
+DynamicUser=yes
+ProtectHome=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

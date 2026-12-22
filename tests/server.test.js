@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import { io as connect } from 'socket.io-client';
 import { createHallServer } from '../server/app.js';
@@ -29,8 +30,8 @@ test('walking respects closed doors, walls, furniture, and open doorways', () =>
   assert.equal(roomAt(meetings, 0, 12), null);
 });
 
-async function testHall(t, config = loadConfig()) {
-  const server = createHallServer(config, {});
+async function testHall(t, config = loadConfig(), env = {}) {
+  const server = createHallServer(config, env);
   await new Promise((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${server.httpServer.address().port}`;
   const clients = [];
@@ -238,4 +239,29 @@ test('Zoom signing is limited to configured meetings and admitted guests', async
   assert.equal(typeof payload.signature, 'string');
   assert.match((await socket.timeout(2000).emitWithAck('voice:join', {})).error, /voice rooms/);
   assert.equal((await request('not-configured')).status, 403);
+});
+
+test('several public origins may connect and TURN credentials expire', async (t) => {
+  const { guest, url } = await testHall(t, loadConfig(), {
+    APP_ORIGIN: 'https://192.0.2.1, https://hall.example.org',
+    TURN_URL: 'turn:192.0.2.1:3478',
+    TURN_SECRET: 'shared-secret',
+  });
+  const poll = (origin) =>
+    fetch(`${url}/socket.io/?EIO=4&transport=polling`, { headers: { Origin: origin } });
+  assert.equal((await poll('https://192.0.2.1')).status, 200);
+  assert.equal((await poll('https://hall.example.org')).status, 200);
+  assert.equal((await poll('https://elsewhere.example')).status, 403);
+
+  const { sessionToken } = await guest('Alice');
+  const response = await fetch(`${url}/api/rtc-config`, {
+    headers: { 'X-Session-Token': sessionToken },
+  });
+  const turn = (await response.json()).iceServers.at(-1);
+  const now = Date.now() / 1000;
+  assert.ok(Number(turn.username) > now && Number(turn.username) <= now + 12 * 60 * 60);
+  assert.equal(
+    turn.credential,
+    createHmac('sha1', 'shared-secret').update(turn.username).digest('base64'),
+  );
 });

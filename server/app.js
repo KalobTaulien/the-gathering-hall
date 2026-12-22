@@ -1,6 +1,6 @@
 import express from 'express';
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { Server } from 'socket.io';
 import { rateLimit } from 'express-rate-limit';
 import { SignJWT } from 'jose';
@@ -8,9 +8,21 @@ import { publicMeeting } from './config.js';
 import { roomAt, chairPosition } from '../shared/layout.js';
 import { atriumSeatPosition, hallwayGain } from '../shared/atrium.js';
 
+// With TURN_SECRET, coturn accepts any username that is a future expiry time
+// signed with the shared secret, so no lasting credential reaches a browser.
+const TURN_LIFETIME_SECONDS = 12 * 60 * 60;
+function turnCredentials(env) {
+  if (!env.TURN_SECRET) return { username: env.TURN_USERNAME, credential: env.TURN_CREDENTIAL };
+  const username = String(Math.floor(Date.now() / 1000) + TURN_LIFETIME_SECONDS);
+  const credential = createHmac('sha1', env.TURN_SECRET).update(username).digest('base64');
+  return { username, credential };
+}
+
 export function createHallServer(config, env = process.env) {
   const app = express();
   app.disable('x-powered-by');
+  // Rate limits need the visitor's address, not that of a proxy on this machine.
+  app.set('trust proxy', 'loopback');
   app.use(express.json({ limit: '8kb' }));
   app.use((req, res, next) => {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -18,13 +30,15 @@ export function createHallServer(config, env = process.env) {
     next();
   });
   const httpServer = createServer(app);
+  const allowedOrigins = env.APP_ORIGIN?.split(',').map((origin) => origin.trim());
   const io = new Server(httpServer, {
     maxHttpBufferSize: 100_000,
     allowRequest: (req, callback) => {
       const origin = req.headers.origin;
-      const allowed =
-        env.APP_ORIGIN || `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host}`;
-      callback(null, !origin || origin === allowed);
+      const allowed = allowedOrigins || [
+        `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host}`,
+      ];
+      callback(null, !origin || allowed.includes(origin));
     },
   });
   const guests = new Map();
@@ -97,8 +111,7 @@ export function createHallServer(config, env = process.env) {
     if (env.TURN_URL)
       iceServers.push({
         urls: env.TURN_URL.split(','),
-        username: env.TURN_USERNAME,
-        credential: env.TURN_CREDENTIAL,
+        ...turnCredentials(env),
       });
     res
       .set('Cache-Control', 'no-store')

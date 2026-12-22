@@ -1,0 +1,42 @@
+{
+	# Browsers visiting a bare IP address send no server name, so tell Caddy which certificate to use.
+	default_sni 165.245.226.167
+
+	# Certificates are only requested on demand for hostnames that have a site block below.
+	on_demand_tls {
+		ask http://127.0.0.1:2080/allow
+	}
+}
+
+(hall) {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=86400"
+	reverse_proxy 127.0.0.1:3000
+}
+
+# Let's Encrypt issues certificates for IP addresses only under its short-lived (6-day) profile.
+# Caddy renews them automatically.
+165.245.226.167 {
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory {
+			profile shortlived
+		}
+	}
+	import hall
+}
+
+# On demand: the certificate is fetched on the first visit after DNS points here,
+# rather than failing repeatedly until then.
+thegatheringhall.kalob.io {
+	tls {
+		on_demand
+	}
+	import hall
+}
+
+http://127.0.0.1:2080 {
+	bind 127.0.0.1
+	@known query domain=thegatheringhall.kalob.io
+	respond @known 200
+	respond 403
+}

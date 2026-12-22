@@ -18,6 +18,6 @@ if (process.env.NODE_ENV === 'production') {
   app.use(vite.middlewares);
 }
 const port = Number(process.env.PORT || 3000);
-httpServer.listen(port, '0.0.0.0', () =>
+httpServer.listen(port, process.env.HOST || '0.0.0.0', () =>
   console.log(`The Gathering Hall is open at http://localhost:${port}`),
 );

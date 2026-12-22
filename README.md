@@ -162,13 +162,30 @@ TURN_USERNAME=your-provider-username
 TURN_CREDENTIAL=your-provider-credential
 ```
 
-The RTC configuration endpoint requires the guest's private session token. For public deployments, use short-lived TURN credentials from your provider; the example environment configuration is intended for development or controlled deployments. Peer-to-peer connections may reveal participants' network addresses to one another. A TURN-only topology can be configured when your group's privacy requirements call for it. See [WebRTC TURN guidance](https://webrtc.org/getting-started/turn-server).
+With your own coturn server, set `TURN_SECRET` to its `static-auth-secret` instead of the username and credential. The server then issues each guest credentials that expire after 12 hours, as the deployed hall does.
+
+The RTC configuration endpoint requires the guest's private session token. For public deployments, use short-lived TURN credentials; a fixed username and credential is intended for development or controlled deployments. Peer-to-peer connections may reveal participants' network addresses to one another. A TURN-only topology can be configured when your group's privacy requirements call for it. See [WebRTC TURN guidance](https://webrtc.org/getting-started/turn-server).
 
 The WebRTC mesh is intended for small groups. The application server handles signaling and proximity updates. Audio travels between peers, with TURN relay when needed. Larger gatherings should use an SFU or Zoom.
 
 ## Deployment and scope
 
-- Run one Node server behind an HTTPS reverse proxy that supports WebSocket upgrades, and set `APP_ORIGIN` to the exact public origin (for example, `https://hall.example.org`).
+The hall runs on an Ubuntu 24.04 droplet at **https://165.245.226.167**. The files in [deploy/](deploy/) describe that server: Caddy terminates HTTPS and proxies to the Node service, and coturn relays voice for people behind restrictive networks.
+
+```sh
+deploy/deploy.sh          # test, build and publish the current code
+deploy/deploy.sh --setup  # also apply changes made to the files in deploy/
+```
+
+Both use the `thegatheringhall` SSH host (override with `DEPLOY_HOST`). Deploying restarts the hall, which briefly disconnects everyone in it. `config/meetings.json` is published from this repository, so edit it here rather than on the server.
+
+- **Domain:** add a DNS `A` record for `thegatheringhall.kalob.io` pointing to `165.245.226.167`. Nothing else is needed: Caddy fetches the certificate on the first visit. The IP address keeps working alongside it.
+- **Secrets:** `/etc/gathering-hall.env` on the server holds the TURN secret and the Zoom credentials. After editing it, run `systemctl restart gathering-hall`; after changing `TURN_SECRET`, run `deploy/deploy.sh --setup` instead.
+- **Logs:** `journalctl -u gathering-hall -f` (also `-u caddy` and `-u coturn`).
+
+General notes:
+
+- Run one Node server behind an HTTPS reverse proxy that supports WebSocket upgrades, and set `APP_ORIGIN` to the exact public origin (for example, `https://hall.example.org`), or several separated by commas.
 - A single server holds live presence and reservations in memory. Server restarts clear presence; reconnecting clients return to the atrium with audio off. Multi-instance deployment would require shared state and a Socket.IO adapter.
 - This is an open, nickname-based hall. There is no member authentication, host moderation, waiting room for WebRTC, or persistent membership database. Use a controlled audience until your group's access and moderation requirements are implemented.
 - The application does not record conversations or persist names. Zoom has its own privacy, consent, and recording controls. Remote fonts load from Google Fonts; system fonts are used if they are unavailable.
@@ -202,5 +219,6 @@ src/ZoomRoom.jsx          Zoom screen and same-origin frame messaging
 src/zoom-frame.js         Lazy-loaded Zoom SDK in an isolated document
 src/App.jsx               Welcome screen, directory, meeting controls, map
 src/styles.css            Responsive visual design
+deploy/                   Server configuration and deploy script
 tests/                    Server and browser integration tests
 ```
