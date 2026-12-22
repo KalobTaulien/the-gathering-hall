@@ -630,11 +630,18 @@ export class HallWorld {
       z: z - 2,
       rotationY: s < 0 ? Math.PI : 0,
     });
-    // The woven rug and low central table, and the potted tree in the corner, are Blender models
-    // (blender/make_room.py). Their "Accent" material takes this meeting's colour.
+    // The woven rug, the central table with its flowers, candle and books, and the potted tree in
+    // the corner are Blender models (blender/make_room.py). Their "Accent" material takes this
+    // meeting's colour.
     addModel(scene, '/models/room-rug.glb', {
       x: center.x,
       z,
+      tint: { Accent: meeting.color },
+    });
+    addModel(scene, '/models/room-table.glb', {
+      x: center.x,
+      z,
+      rotationY: s < 0 ? Math.PI : 0,
       tint: { Accent: meeting.color },
     });
     for (let i = 0; i < meeting.capacity; i++) this.targets.push(chair(scene, meeting, i));
@@ -671,18 +678,31 @@ export class HallWorld {
     });
     box(scene, 0.17, 0.55, 9.9, s * 16.8, 0.3, z, palette.wood);
     if (meeting.zoomId) {
-      box(scene, 0.17, 2.3, 4.4, s * 16.7, 2.6, z, palette.black);
-      const screen = textPanel(
-        scene,
-        'Join the conversation',
-        meeting.demo ? 'EXAMPLE ZOOM ROOM · CLICK TO SET UP' : 'CLICK TO JOIN ZOOM',
-        4.2,
-        2.1,
-        s * 16.59,
-        2.6,
+      // A large wall-mounted TV (blender/make_room.py) with a soundbar on the ledge below. The
+      // hall paints the screen; an invisible box over it is the click target.
+      addModel(scene, '/models/room-tv.glb', {
+        x: s * 16.85,
         z,
-        rot,
-        { background: '#253e38', fontSize: 65 },
+        rotationY: rot,
+        faces: {
+          ScreenFace: makeTextTexture(
+            'Join the conversation',
+            meeting.demo ? 'EXAMPLE ZOOM ROOM · CLICK TO SET UP' : 'CLICK TO JOIN ZOOM',
+            5.6,
+            3.15,
+            { background: '#253e38', fontSize: 72 },
+          ),
+        },
+      });
+      const screen = box(
+        scene,
+        0.2,
+        3.15,
+        5.6,
+        s * 16.75,
+        2.75,
+        z,
+        new THREE.MeshBasicMaterial({ visible: false }),
       );
       screen.userData = { type: 'screen', meeting };
       this.targets.push(screen);
