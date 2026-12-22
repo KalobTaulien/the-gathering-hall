@@ -29,7 +29,8 @@ npm start
 | Look around                                   | Click the scene, then move the mouse   |
 | Release the cursor                            | Escape                                 |
 | Open/close a door, sit, or open a Zoom screen | E or click while looking at the object |
-| Walk faster                                   | Shift + movement                       |
+| Walk briskly                                  | Hold Shift while walking               |
+| Little hop                                    | Space bar                              |
 | Stand up                                      | W or the Stand up button               |
 | Meeting directory                             | F or Meetings                          |
 | Join audio / toggle mute                      | M or the audio button                  |

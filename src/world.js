@@ -139,6 +139,9 @@ export class HallWorld {
     this.active = false;
     this.locked = false;
     this.keys = new Set();
+    this.jumpHeight = 0;
+    this.jumpVelocity = 0;
+    this.jumpRequested = false;
     this.openDoors = new Set();
     this.doors = [];
     this.targets = [];
@@ -502,6 +505,7 @@ export class HallWorld {
       )
         e.preventDefault();
       this.keys.add(e.code);
+      if (!e.repeat && e.code === 'Space') this.jumpRequested = true;
       if (!e.repeat && e.code === 'KeyE') this.interact();
       if (!e.repeat && e.code === 'KeyM') this.callbacks.onMute?.();
       if (!e.repeat && e.code === 'KeyF') this.callbacks.onDirectory?.();
@@ -712,6 +716,11 @@ export class HallWorld {
       if (!this.inputPaused) {
         if (this.keys.has('ArrowLeft')) this.yaw += dt * 1.5;
         if (this.keys.has('ArrowRight')) this.yaw -= dt * 1.5;
+        if (this.seated !== null) {
+          this.jumpHeight = 0;
+          this.jumpVelocity = 0;
+          this.jumpRequested = false;
+        }
         if (this.seated === null) {
           let forward =
             Number(this.keys.has('KeyW') || this.keys.has('ArrowUp')) -
@@ -724,13 +733,24 @@ export class HallWorld {
             forward /= length;
             right /= length;
           }
-          const speed = (this.keys.has('ShiftLeft') ? 4.8 : 3.1) * dt;
+          const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+          const speed = (sprinting ? 4.8 : 3.1) * dt;
           const dx = (-Math.sin(this.yaw) * forward + Math.cos(this.yaw) * right) * speed;
           const dz = (-Math.cos(this.yaw) * forward - Math.sin(this.yaw) * right) * speed;
           const p = this.camera.position;
           if (canWalk(this.meetings, this.openDoors, p.x + dx, p.z)) p.x += dx;
           if (canWalk(this.meetings, this.openDoors, p.x, p.z + dz)) p.z += dz;
-          p.y = 1.68 + (length > 0 ? Math.sin(time * 9) * 0.018 : 0);
+          // A wee hop: only from the ground, with simple gravity.
+          if (this.jumpRequested && this.jumpHeight === 0) this.jumpVelocity = 2.6;
+          this.jumpRequested = false;
+          if (this.jumpVelocity !== 0 || this.jumpHeight > 0) {
+            this.jumpVelocity -= 12 * dt;
+            this.jumpHeight = Math.max(0, this.jumpHeight + this.jumpVelocity * dt);
+            if (this.jumpHeight === 0) this.jumpVelocity = 0;
+          }
+          const bob =
+            length > 0 && this.jumpHeight === 0 ? Math.sin(time * (sprinting ? 12 : 9)) * 0.018 : 0;
+          p.y = 1.68 + this.jumpHeight + bob;
         }
       }
       this.yaw = THREE.MathUtils.euclideanModulo(this.yaw + Math.PI, Math.PI * 2) - Math.PI;
