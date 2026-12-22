@@ -4,13 +4,19 @@ import { canWalk, chairPosition, roomAt, roomCenter, roomSign } from '../shared/
 import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atrium.js';
 import { POSTERS, POSTER_SIZE } from '../shared/posters.js';
 import { makePosterTexture } from './poster-texture.js';
+import { makePlasterTexture, makeStoneTexture, makeWoodTexture, scaleBoxUVs } from './surfaces.js';
 
 const mat = (color, options = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.82, ...options });
+const plasterTextures = makePlasterTexture();
+const PLASTER_TILE = 2.4; // metres of wall covered by one repeat of the plaster image
 const palette = {
-  plaster: mat('#e7e4d9'),
+  plaster: mat('#e7e4d9', {
+    map: plasterTextures.map,
+    bumpMap: plasterTextures.bump,
+    bumpScale: 0.6,
+  }),
   stone: mat('#d3cbb8'),
-  floor: mat('#ddd7c8', { roughness: 0.48 }),
   wood: mat('#b28d61'),
   darkWood: mat('#756048'),
   green: mat('#415c4b'),
@@ -20,8 +26,14 @@ const palette = {
   glass: mat('#d1e6e4', { transparent: true, opacity: 0.16, metalness: 0.15 }),
 };
 
+const stoneGrain = makeStoneTexture();
+const woodGrain = makeWoodTexture();
+const subfloor = mat('#6e5a43');
+
 function box(parent, w, h, d, x, y, z, material, shadow = false) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  // Plaster boxes are walls and pillars: size the texture to the box so it does not stretch.
+  if (material === palette.plaster) scaleBoxUVs(mesh.geometry, w, h, d, PLASTER_TILE);
   mesh.position.set(x, y, z);
   mesh.castShadow = shadow;
   mesh.receiveShadow = true;
@@ -116,7 +128,11 @@ function tintedMaterial(source, color) {
   }
   return tintedMaterials.get(key);
 }
-function addModel(parent, url, { x = 0, y = 0, z = 0, rotationY = 0, faces = {}, tint = {} } = {}) {
+function addModel(
+  parent,
+  url,
+  { x = 0, y = 0, z = 0, rotationY = 0, faces = {}, tint = {}, grain = {} } = {},
+) {
   loadModel(url)
     .then((model) => {
       const visual = model.clone(true);
@@ -133,6 +149,13 @@ function addModel(parent, url, { x = 0, y = 0, z = 0, rotationY = 0, faces = {},
         }
         if (tint[object.material.name])
           object.material = tintedMaterial(object.material, tint[object.material.name]);
+        // `grain` gives every material whose name starts with a prefix a shared detail image.
+        for (const [prefix, texture] of Object.entries(grain)) {
+          if (object.material.name.startsWith(prefix) && object.material.map !== texture) {
+            object.material.map = texture;
+            object.material.needsUpdate = true;
+          }
+        }
         object.castShadow = object.material.name !== 'Glass';
         object.receiveShadow = true;
         if (object.material.name === 'Glass') {
@@ -147,6 +170,66 @@ function addModel(parent, url, { x = 0, y = 0, z = 0, rotationY = 0, faces = {},
       parent.add(visual);
     })
     .catch((error) => console.error(`Could not load ${url}`, error));
+}
+// Draws many copies of a Blender model cheaply, one draw call per material. Each placement is
+// {x, z, rotationY, scaleX, color}; the models used here (the wall trim bays) are one metre long
+// and are stretched along x to fit. A model's "Accent" material is painted per placement with
+// `color`.
+function addInstances(parent, url, placements) {
+  if (!placements.length) return;
+  loadModel(url)
+    .then((model) => {
+      model.updateMatrixWorld(true);
+      const quaternion = new THREE.Quaternion();
+      const matrix = new THREE.Matrix4();
+      const paintColor = new THREE.Color();
+      model.traverse((object) => {
+        if (!object.isMesh) return;
+        const accent = object.material.name === 'Accent';
+        let material = object.material;
+        if (accent) {
+          // Instance colours multiply the material colour, so start from white.
+          material = material.clone();
+          material.color.set('#ffffff');
+        }
+        const instances = new THREE.InstancedMesh(object.geometry, material, placements.length);
+        placements.forEach((place, index) => {
+          quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), place.rotationY || 0);
+          matrix.compose(
+            new THREE.Vector3(place.x, 0, place.z),
+            quaternion,
+            new THREE.Vector3(place.scaleX || 1, 1, 1),
+          );
+          instances.setMatrixAt(index, matrix.multiply(object.matrixWorld));
+          if (accent) instances.setColorAt(index, paintColor.set(place.color || '#a2a88a'));
+        });
+        instances.instanceMatrix.needsUpdate = true;
+        if (instances.instanceColor) instances.instanceColor.needsUpdate = true;
+        instances.receiveShadow = true;
+        instances.frustumCulled = false;
+        parent.add(instances);
+      });
+    })
+    .catch((error) => console.error(`Could not load ${url}`, error));
+}
+// Lays trim bays along a straight stretch of wall: `from`..`to` along the wall, starting at the
+// point (x, z) when `axis` is 'z' (the wall runs along z at x) or 'x' (it runs along x at z).
+// `normal` is the direction the trim faces, into the room or hall.
+function wallBays(list, { axis, at, from, to, normal, color }) {
+  const length = to - from;
+  if (length < 0.3) return;
+  const count = Math.max(1, Math.round(length));
+  const rotationY = Math.atan2(normal.x, normal.z);
+  for (let i = 0; i < count; i++) {
+    const along = from + ((i + 0.5) * length) / count;
+    list.push({
+      x: axis === 'z' ? at : along,
+      z: axis === 'z' ? along : at,
+      rotationY,
+      scaleX: length / count,
+      color,
+    });
+  }
 }
 const chairMaterials = new Map();
 function chairMaterial(source, tint) {
@@ -263,11 +346,10 @@ export class HallWorld {
     sun.shadow.normalBias = 0.04;
     scene.add(sun);
     scene.add(sun.target);
-    box(scene, 35, 0.2, 44, 0, -0.13, 1, palette.floor);
-    const grout = mat('#c9c3b4');
-    for (let z = -20; z < 23; z += 2) box(scene, 12, 0.008, 0.018, 0, -0.023, z, grout);
-    for (let x = -6; x <= 6; x += 2) box(scene, 0.018, 0.008, 42, x, -0.023, 1, grout);
-    for (const x of [-5.4, 5.4]) box(scene, 0.045, 0.01, 42, x, -0.015, 1, palette.brass);
+    // The atrium's limestone tiles, brass inlay and tree rings are one Blender model
+    // (blender/make_architecture.py). This slab under them shows through the grout lines.
+    box(scene, 35, 0.2, 44, 0, -0.13, 1, mat('#aaa28e'));
+    addModel(scene, '/models/atrium-floor.glb', { grain: { Tile: stoneGrain } });
     // A high atrium with open skylights and repeated timber rafters.
     for (const x of [-5.9, 5.9]) {
       box(scene, 0.3, 0.4, 43, x, 5.5, 1, palette.wood, true);
@@ -375,6 +457,9 @@ export class HallWorld {
           mat('#fff4cf', { emissive: '#fff0b8', emissiveIntensity: 1 }),
         );
       }
+    this.hallBays = [];
+    this.roomBays = [];
+    this.corniceBays = [];
     for (const meeting of this.meetings) this.buildRoom(meeting);
     // Fill the atrium walls between the room entrances.
     for (const s of [-1, 1]) {
@@ -398,6 +483,33 @@ export class HallWorld {
       }
       if (edge < 22) box(scene, 0.35, 5.4, 22 - edge, s * 6, 2.7, (22 + edge) / 2, palette.plaster);
     }
+    this.buildTrim();
+  }
+
+  // Panelled dado and crown moulding (blender/make_architecture.py), repeated along every wall.
+  // Door casings are left clear, and each room's dado takes that meeting's colour.
+  buildTrim() {
+    const bays = this.hallBays;
+    for (const s of [-1, 1]) {
+      let start = -20;
+      for (const m of this.meetings
+        .filter((meeting) => roomSign(meeting) === s)
+        .sort((a, b) => a.position - b.position)) {
+        wallBays(bays, {
+          axis: 'z',
+          at: s * 5.81,
+          from: start,
+          to: m.position - 1.36,
+          normal: { x: -s, z: 0 },
+        });
+        start = m.position + 1.36;
+      }
+      wallBays(bays, { axis: 'z', at: s * 5.81, from: start, to: 22, normal: { x: -s, z: 0 } });
+    }
+    wallBays(bays, { axis: 'x', at: -20.05, from: -5.81, to: 5.81, normal: { x: 0, z: 1 } });
+    addInstances(this.scene, '/models/wall-hall.glb', bays);
+    addInstances(this.scene, '/models/wall-room.glb', this.roomBays);
+    addInstances(this.scene, '/models/wall-cornice.glb', this.corniceBays);
   }
 
   buildRoom(meeting) {
@@ -405,9 +517,50 @@ export class HallWorld {
       s = roomSign(meeting),
       z = meeting.position,
       center = roomCenter(meeting);
-    box(scene, 10.8, 0.05, 9.8, s * 11.4, 0, z, mat('#c3b49b'));
-    for (let i = -5; i <= 5; i++)
-      box(scene, 0.018, 0.006, 9.8, s * 11.4 + i, 0.03, z, mat('#afa18a'));
+    // Oak boards in a walnut border are a Blender model; this slab shows through the board joints.
+    box(scene, 10.8, 0.05, 9.8, s * 11.4, -0.025, z, subfloor);
+    addModel(scene, '/models/room-floor.glb', { x: s * 11.4, z, grain: { Plank: woodGrain } });
+    // The dado and crown moulding on the room's four walls (the far wall, with its ledge and
+    // screen, only gets the crown).
+    const near = s * 6.19,
+      far = s * 16.85,
+      across = [Math.min(near, far), Math.max(near, far)];
+    const rail = { color: meeting.color };
+    for (const [wallZ, nz] of [
+      [z + 4.95, -1],
+      [z - 4.95, 1],
+    ])
+      wallBays(this.roomBays, {
+        axis: 'x',
+        at: wallZ,
+        from: across[0],
+        to: across[1],
+        normal: { x: 0, z: nz },
+        ...rail,
+      });
+    wallBays(this.roomBays, {
+      axis: 'z',
+      at: near,
+      from: z - 4.95,
+      to: z - 1.36,
+      normal: { x: s, z: 0 },
+      ...rail,
+    });
+    wallBays(this.roomBays, {
+      axis: 'z',
+      at: near,
+      from: z + 1.36,
+      to: z + 4.95,
+      normal: { x: s, z: 0 },
+      ...rail,
+    });
+    wallBays(this.corniceBays, {
+      axis: 'z',
+      at: far,
+      from: z - 4.95,
+      to: z + 4.95,
+      normal: { x: -s, z: 0 },
+    });
     for (const dz of [-5.1, 5.1])
       box(scene, 11.1, 5.4, 0.3, s * 11.45, 2.7, z + dz, palette.plaster);
     box(scene, 0.3, 5.4, 10.4, s * 17, 2.7, z, palette.plaster);
