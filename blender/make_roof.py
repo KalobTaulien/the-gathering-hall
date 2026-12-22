@@ -11,7 +11,7 @@ Conventions
   z = -20 to 22. atrium-roof.glb is in world coordinates. The trusses stand on the wall plates at x = +-5.9 and carry a ridge beam, purlins and a glazed roof that
   rises to RIDGE_Y. The hall's pendant lights hang from the purlins at x = +-3.8; the script
   prints the height of their underside (PENDANT_Y), which src/world.js uses for the cord length.
-  A plaster gable with a round window closes the roof over the back wall.
+  A plaster gable with a round window closes the roof over each end wall.
 - room-ceiling.glb is centred on the middle of the circle of chairs (room centre x = 11.4 for a
   right-hand room) at floor level, and is turned by pi for the left-hand rooms. Its beams hang
   below the flat ceiling (underside 5.325 m), and its drum pendant replaces the old fixture.
@@ -121,27 +121,32 @@ for side in (-1, 1):
     c.cube('Eave', (0.3, 0.06, LENGTH), (foot[0], foot[1] - 0.02, mid_z), IRON, bevel=0.01, rotation=(0, side * slope, 0))
 c.cube('RidgeCap', (0.36, 0.08, LENGTH), (0, RIDGE_Y + GLASS_OFFSET + 0.06, (Z0 + Z1) / 2), IRON, bevel=0.02)
 
-# The gable over the back wall: a plaster triangle from the wall top (6 m) to the roof, with a
-# round window framed in brass.
-GABLE_Z, GABLE_T, WALL_TOP = -20.2, 0.3, 6.0
-bm = bmesh.new()
-outline = [(-6.05, WALL_TOP), (6.05, WALL_TOP), (6.05, rafter_y(6.05) + GLASS_OFFSET), (0, RIDGE_Y + GLASS_OFFSET + 0.05), (-6.05, rafter_y(6.05) + GLASS_OFFSET)]
-front = [bm.verts.new(c.T(x, y, GABLE_Z + GABLE_T / 2)) for x, y in outline]
-back = [bm.verts.new(c.T(x, y, GABLE_Z - GABLE_T / 2)) for x, y in outline]
-bm.faces.new(front)
-bm.faces.new(list(reversed(back)))
-for i in range(len(outline)):
-    j = (i + 1) % len(outline)
-    bm.faces.new([front[i], back[i], back[j], front[j]])
-c.add_part(c.bmesh_object('Gable', bm, [PLASTER]))
+# A gable over each end wall: a plaster triangle from the wall top (6 m) to the roof, with a round
+# window framed in brass. `end` is +1 for the entrance end (z = 22) and -1 for the reception end.
+WALL_TOP, GABLE_T = 6.0, 0.3
 OCULUS_Y = (WALL_TOP + RIDGE_Y) / 2 + 0.05
-c.cylinder('OculusGlass', 0.48, 0.02, (0, OCULUS_Y, GABLE_Z + GABLE_T / 2 + 0.01), 'z', SKY, vertices=48)
-ring = c.lathe('OculusFrame', [(0.46, -0.04), (0.6, -0.04), (0.6, 0.04), (0.46, 0.04), (0.46, -0.04)], BRASS, steps=64, smooth_angle=60, bevel=0.01)
-ring.rotation_euler = (math.radians(90), 0, 0)
-ring.location = c.T(0, OCULUS_Y, GABLE_Z + GABLE_T / 2 + 0.03)
-for k in range(4):  # glazing bars across the window
-    a = k * math.pi / 4
-    c.cube('OculusBar', (0.94, 0.03, 0.03), (0, OCULUS_Y, GABLE_Z + GABLE_T / 2 + 0.03), BRASS, rotation=(0, -a, 0))
+for end, gable_z in ((-1, -20.2), (1, 22.15)):
+    bm = bmesh.new()
+    outline = [(-6.05, WALL_TOP), (6.05, WALL_TOP), (6.05, rafter_y(6.05) + GLASS_OFFSET), (0, RIDGE_Y + GLASS_OFFSET + 0.05), (-6.05, rafter_y(6.05) + GLASS_OFFSET)]
+    front = [bm.verts.new(c.T(x, y, gable_z + GABLE_T / 2)) for x, y in outline]
+    back = [bm.verts.new(c.T(x, y, gable_z - GABLE_T / 2)) for x, y in outline]
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    for i in range(len(outline)):
+        j = (i + 1) % len(outline)
+        bm.faces.new([front[i], back[i], back[j], front[j]])
+    c.add_part(c.bmesh_object('Gable', bm, [PLASTER]))
+    # The window sits on the hall-facing side of the gable: +z face for the reception end, -z face
+    # for the entrance end.
+    face_z = gable_z - end * (GABLE_T / 2)
+    inward = -end
+    c.cylinder('OculusGlass', 0.48, 0.02, (0, OCULUS_Y, face_z + inward * 0.01), 'z', SKY, vertices=48)
+    ring = c.lathe('OculusFrame', [(0.46, -0.04), (0.6, -0.04), (0.6, 0.04), (0.46, 0.04), (0.46, -0.04)], BRASS, steps=64, smooth_angle=60, bevel=0.01)
+    ring.rotation_euler = (math.radians(90), 0, 0)
+    ring.location = c.T(0, OCULUS_Y, face_z + inward * 0.03)
+    for k in range(4):  # glazing bars across the window
+        a = k * math.pi / 4
+        c.cube('OculusBar', (0.94, 0.03, 0.03), (0, OCULUS_Y, face_z + inward * 0.03), BRASS, rotation=(0, -a, 0))
 
 c.export(out_dir / 'atrium-roof.glb', offset_x=0)
 

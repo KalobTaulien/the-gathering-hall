@@ -357,7 +357,10 @@ export class HallWorld {
         box(scene, 0.7, 0.14, 0.74, x, 0.07, z, palette.stone);
       }
     }
-    box(scene, 12, 6, 0.3, 0, 3, -20.2, palette.plaster);
+    // The end walls, a little wider than the hall so their corners meet the side walls; the
+    // entrance end (behind where visitors arrive) matches the reception end.
+    box(scene, 12.3, 6, 0.3, 0, 3, -20.2, palette.plaster);
+    box(scene, 12.3, 6, 0.3, 0, 3, 22.15, palette.plaster);
     // A large C.A. logo in relief above the reception desk, traced from public/ca-logo.png
     // (blender/make_logo.py).
     addModel(scene, '/models/ca-logo.glb', { z: -20.05, shadow: false });
@@ -420,23 +423,10 @@ export class HallWorld {
         },
       });
     }
-    // Warm suspended lights make the scale of the hall legible.
+    // Pendant lights (blender/make_lights.py) hang from the roof purlins on long cords; the
+    // model's origin is where it is fixed, 6.41 m up (the purlins' underside, see make_roof.py).
     for (const z of [14, 0, -14])
-      for (const x of [-3.8, 3.8]) {
-        // The cord runs up to the purlin above (its underside is PENDANT_Y in make_roof.py).
-        cylinder(scene, 0.015, 0.015, 6.41 - 4.5, x, (6.41 + 4.5) / 2, z, palette.black, 8);
-        cylinder(scene, 0.36, 0.62, 0.24, x, 4.38, z, palette.brass);
-        cylinder(
-          scene,
-          0.52,
-          0.52,
-          0.025,
-          x,
-          4.24,
-          z,
-          mat('#fff4cf', { emissive: '#fff0b8', emissiveIntensity: 1 }),
-        );
-      }
+      for (const x of [-3.8, 3.8]) addModel(scene, '/models/hall-pendant.glb', { x, y: 6.41, z });
     this.hallBays = [];
     this.roomBays = [];
     this.corniceBays = [];
@@ -446,7 +436,7 @@ export class HallWorld {
       const sorted = this.meetings
         .filter((m) => roomSign(m) === s)
         .sort((a, b) => a.position - b.position);
-      let edge = -20;
+      let edge = -20.3;
       for (const m of sorted) {
         if (m.position - 5 > edge)
           box(
@@ -461,7 +451,8 @@ export class HallWorld {
           );
         edge = m.position + 5;
       }
-      if (edge < 22) box(scene, 0.35, 5.4, 22 - edge, s * 6, 2.7, (22 + edge) / 2, palette.plaster);
+      if (edge < 22.2)
+        box(scene, 0.35, 5.4, 22.2 - edge, s * 6, 2.7, (22.2 + edge) / 2, palette.plaster);
     }
     this.buildTrim();
   }
@@ -487,6 +478,7 @@ export class HallWorld {
       wallBays(bays, { axis: 'z', at: s * 5.81, from: start, to: 22, normal: { x: -s, z: 0 } });
     }
     wallBays(bays, { axis: 'x', at: -20.05, from: -5.81, to: 5.81, normal: { x: 0, z: 1 } });
+    wallBays(bays, { axis: 'x', at: 22, from: -5.81, to: 5.81, normal: { x: 0, z: -1 } });
     addInstances(this.scene, '/models/wall-hall.glb', bays);
     addInstances(this.scene, '/models/wall-room.glb', this.roomBays);
     addInstances(this.scene, '/models/wall-cornice.glb', this.corniceBays);

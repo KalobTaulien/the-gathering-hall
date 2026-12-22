@@ -23,6 +23,7 @@ async function interceptPDFs(page) {
 test('tree reading library, keyboard interactions, and opt-in atrium-only music', async ({
   page,
 }) => {
+  test.setTimeout(150_000); // software-rendered 3D scene: keep generous headroom
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
