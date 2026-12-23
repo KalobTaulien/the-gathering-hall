@@ -48,17 +48,21 @@ for j in range(5):
     drawer((j-2)*.855,.35,.382,.837,.38)
 block((4.3,1.57,.09),(0,1.33,-.29),linen)
 for s in (-1,1):
-    block((.13,1.61,.68),(s*2.115,1.34,.01),edge)
-    block((.083,1.61,.06),(s*2.115,1.34,.363),oak)
-    block((.014,1.58,.018),(s*2.115,1.34,.398),gold)
+    # The sides stop under the header: its ends are flush with them, so they must not overlap.
+    block((.13,1.445,.68),(s*2.115,1.2575,.01),edge)
+    block((.083,1.445,.06),(s*2.115,1.2575,.363),oak)
+    block((.014,1.415,.018),(s*2.115,1.2575,.398),gold)
 for y in (.65,1.10,1.55,2.0):
     block((4.22,.064,.66),(0,y-.04,.06),oak)
-    block((4.22,.014,.025),(0,y-.04,.391),gold,.003)
+    if y < 2:
+        block((4.22,.014,.025),(0,y-.04,.391),gold,.003)
     if y > .7:
         block((4.07,.015,.025),(0,y-.08,.295),light,.003)
     if y < 2:
         for j in range(10):
             block((.364,.016,.35),((j-4.5)*.407,y-.008,.105),cream,.006)
+# A brass band wraps the joint between the case and its header.
+block((4.4,.03,.745),(0,1.985,.0325),gold,.006)
 block((4.36,.49,.66),(0,2.225,0),pine)
 block((4.23,.397,.035),(0,2.224,.34),gold)
 block((4.2,.369,.026),(0,2.224,.363),paint)

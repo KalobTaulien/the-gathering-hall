@@ -243,12 +243,14 @@ export function buildExtension({
     );
   }
   // A landing leads to two parallel runs. One turns the same model 180 degrees.
-  box(stairs, 6, 0.18, 2.85, -1.5, -0.09, 23.6, honey);
+  // Its edge meets the top tread of the lower flight without overlapping it.
+  box(stairs, 6, 0.18, 2.82, -1.5, -0.09, 23.586, honey);
   addModel(stairs, '/models/stair-flight.glb', { z: 25 });
   addModel(stairs, '/models/stair-flight.glb', { x: -3, y: -3.6, z: 31, rotationY: pi });
   for (const x of [0, -3]) {
     const base = x === 0 ? 3.6 : -3.6;
-    box(stairs, 3, 0.18, 2.8, x, base - 0.09, 32.4, honey);
+    // Like the parapet below, the landing ends inside the wall.
+    box(stairs, 3, 0.18, 2.6, x, base - 0.09, 32.3, honey);
     box(stairs, 1.64, 0.018, 2.58, x, base + 0.009, 32.29, green);
     for (const s of [-1, 1])
       box(stairs, 0.45, 4, 0.3, x + s * 1.29, base + 2, SHOP_ENTRY, palette.plaster);
@@ -270,9 +272,11 @@ export function buildExtension({
   box(stairs, 6.3, 0.18, 11.6, -1.5, 7.9, 27.9, trim);
   box(stairs, 6.3, 2.1, 0.22, -1.5, 7, 22.21, palette.plaster);
   box(stairs, 3, 7.2, 0.24, -3, 4.38, SHOP_ENTRY, palette.plaster);
-  box(stairs, 0.14, 9, 2.8, -1.5, 0.6, 32.4, green);
-  box(stairs, 0.19, 0.075, 2.8, -1.5, 5.12, 32.4, gold);
-  box(stairs, 3, 3.6, 0.2, -3, -1.8, 24.9, timber);
+  // The parapet between the landings ends in the middle of the shop wall, out of sight.
+  box(stairs, 0.14, 9, 2.6, -1.5, 0.6, 32.3, green);
+  box(stairs, 0.19, 0.075, 2.62, -1.5, 5.12, 32.29, gold);
+  // Stops at the underside of the landing, so its top edge does not flicker through the floor.
+  box(stairs, 3, 3.42, 0.2, -3, -1.89, 24.88, timber);
   // Solid cheek between the stair runs below the upper flight.
   for (let i = 0; i < 20; i++) {
     const y = (i + 1) * 0.18;
@@ -382,9 +386,9 @@ export function buildExtension({
       const yaw = (-d.side * pi) / 2;
       const tint = { Accent: d.color };
       addModel(shop, '/models/shop-bay.glb', { x: d.side * 5.89, z: d.z, rotationY: yaw, tint });
-      textPanel(shop, d.name, '', 3.94, 0.36, d.side * 5.505, 2.224, d.z, yaw, {
+      textPanel(shop, d.name, '', 4.18, 0.355, d.side * 5.505, 2.224, d.z, yaw, {
         background: d.color,
-        fontSize: 65,
+        fontSize: 61,
         color: cream,
       });
       addModel(shop, '/models/shop-island.glb', { x: d.side * 2.78, z: d.z, tint });

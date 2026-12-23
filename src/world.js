@@ -1432,7 +1432,9 @@ export class HallWorld {
       this.products = buildDisplays(this.extension.shop, loadModel);
     }
     for (const { id, hinge } of this.extension.doors) {
-      const goal = this.openDoors.has(id) ? (id === SHOP_DOOR ? 1.37 : 0) : -Math.PI / 2;
+      // The shop door stops just short of square, so the leaf stays clear of its frame.
+      const open = id === SHOP_DOOR ? -0.12 : 0;
+      const goal = this.openDoors.has(id) ? open : -Math.PI / 2;
       hinge.rotation.y = THREE.MathUtils.damp(hinge.rotation.y, goal, 9, dt);
     }
     for (const door of this.doors) {
