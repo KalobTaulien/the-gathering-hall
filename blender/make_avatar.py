@@ -10,18 +10,21 @@ Conventions
   (Blender +Y), the same way the camera looks at yaw 0, so the hall turns it by the guest's yaw.
 - Origin on the floor under the body (standing), or under the middle of the seat (seated).
 - The GLB has two root nodes, "Standing" and "Seated"; the hall shows one of them.
+- Standing has joint nodes the hall turns to make people walk (src/walk.js): "ArmL" > "ForearmL"
+  and "LegL" > "ShinL", and the same on the right. Each sits at its shoulder, elbow, hip or knee.
 - The "Shirt" and "ShirtTrim" materials are tinted by the hall with each guest's t-shirt colour.
 """
 
 import math
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import common as c  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
 glb_path = argv[0] if argv else 'avatar.glb'
@@ -44,7 +47,18 @@ SHOE = c.hex_material('Shoe', '#d8d2c4', 0.75)
 SOLE = c.hex_material('Sole', '#8d877b', 0.85)
 LACE = c.hex_material('Lace', '#514c45', 0.8)
 
-parts = []
+parts = []  # (joint name or None, object)
+joints = {}  # joint name -> (pivot, parent joint name or None)
+joint_stack = [None]
+
+
+@contextmanager
+def joint(name, pivot):
+    """Parts made inside belong to a joint that turns about `pivot`, nested in any enclosing one."""
+    joints[name] = (pivot, joint_stack[-1])
+    joint_stack.append(name)
+    yield
+    joint_stack.pop()
 
 
 def P(p):
@@ -74,7 +88,7 @@ def make(name, bm, material, subdivide=0):
         bpy.ops.object.modifier_apply(modifier=mod.name)
     for polygon in mesh.polygons:
         polygon.use_smooth = True
-    parts.append(obj)
+    parts.append((joint_stack[-1], obj))
     return obj
 
 
@@ -368,17 +382,32 @@ def shoulder_sleeve(side, dy, df, elbow):
 
 
 def arm(side, dy, df, elbow, wrist, along, across, palm):
+    """A whole arm in one piece."""
     shoulder_sleeve(side, dy, df, elbow)
-    shoulder = (side * 0.162, 1.388 + dy, df)
-    tube(
-        'Arm',
-        [(mix(shoulder, elbow, 0.3), 0.042, 0.042), (mix(shoulder, elbow, 0.75), 0.036, 0.036), (elbow, 0.033, 0.033),
-         (mix(elbow, wrist, 0.3), 0.035, 0.033), (mix(elbow, wrist, 0.75), 0.026, 0.025), (wrist, 0.022, 0.018)],
-        SKIN,
-        sides=16,
-        cap=0.3,
-    )
+    upper, lower = arm_rings(side, dy, df, elbow, wrist)
+    tube('Arm', upper + lower, SKIN, sides=16, cap=0.3)
     hand(wrist, along, across, palm)
+
+
+def jointed_arm(side, elbow, wrist, along, across, palm):
+    """The same arm split at the elbow, so it can swing and bend."""
+    suffix = 'L' if side < 0 else 'R'
+    upper, lower = arm_rings(side, 0, 0, elbow, wrist)
+    with joint('Arm' + suffix, (side * 0.166, 1.366, 0)):
+        shoulder_sleeve(side, 0, 0, elbow)
+        tube('Arm', upper + lower[:1], SKIN, sides=16, cap=0.3)
+        with joint('Forearm' + suffix, elbow):
+            ball('Elbow', elbow, (0.0325, 0.0325, 0.0325), SKIN, 16, 10)
+            tube('Arm', lower, SKIN, sides=16, cap=0.3)
+            hand(wrist, along, across, palm)
+
+
+def arm_rings(side, dy, df, elbow, wrist):
+    """The bare arm's cross-sections: down to just above the elbow, and from the elbow on."""
+    shoulder = (side * 0.162, 1.388 + dy, df)
+    upper = [(mix(shoulder, elbow, 0.3), 0.042, 0.042), (mix(shoulder, elbow, 0.75), 0.036, 0.036)]
+    lower = [(elbow, 0.033, 0.033), (mix(elbow, wrist, 0.3), 0.035, 0.033), (mix(elbow, wrist, 0.75), 0.026, 0.025), (wrist, 0.022, 0.018)]
+    return upper, lower
 
 
 # ====================================================================== LEGS ============
@@ -396,14 +425,34 @@ def shoe(x, f):
 
 
 def leg(side, hip, knee, ankle):
-    tube(
-        'Leg',
-        [(hip, 0.076, 0.082), (mix(hip, knee, 0.45), 0.068, 0.072), (mix(hip, knee, 0.88), 0.057, 0.06), (knee, 0.056, 0.06),
-         (mix(knee, ankle, 0.3), 0.056, 0.059), (mix(knee, ankle, 0.75), 0.047, 0.049), (ankle, 0.046, 0.048)],
-        JEANS,
-        sides=24,
-        cap=0.6,
-    )
+    """A whole leg and shoe in one piece."""
+    upper, lower = leg_rings(hip, knee, ankle)
+    tube('Leg', upper + lower, JEANS, sides=24, cap=0.6)
+    foot(knee, ankle)
+
+
+def jointed_leg(side, hip, knee, ankle):
+    """The same leg split at the knee, so it can swing and bend."""
+    suffix = 'L' if side < 0 else 'R'
+    upper, lower = leg_rings(hip, knee, ankle)
+    with joint('Leg' + suffix, hip):
+        tube('Leg', upper + lower[:1], JEANS, sides=24, cap=0.6)
+        with joint('Shin' + suffix, knee):
+            # Fills the gap that opens at the front of a bent knee.
+            ball('Knee', knee, (0.0555, 0.059, 0.0595), JEANS, 24, 14)
+            tube('Leg', lower, JEANS, sides=24, cap=0.6)
+            foot(knee, ankle)
+
+
+def leg_rings(hip, knee, ankle):
+    """The leg's cross-sections: down to just above the knee, and from the knee on."""
+    upper = [(hip, 0.076, 0.082), (mix(hip, knee, 0.45), 0.068, 0.072), (mix(hip, knee, 0.88), 0.057, 0.06)]
+    lower = [(knee, 0.056, 0.06), (mix(knee, ankle, 0.3), 0.056, 0.059), (mix(knee, ankle, 0.75), 0.047, 0.049), (ankle, 0.046, 0.048)]
+    return upper, lower
+
+
+def foot(knee, ankle):
+    """The jeans' turn-up and the sneaker."""
     d = Vector(tuple(ankle[i] - knee[i] for i in range(3))).normalized()
     tube('TurnUp', [(add(ankle, tuple(-d * 0.028)), 0.05, 0.052), (ankle, 0.05, 0.052)], STITCH, sides=24, cap=0)
     shoe(ankle[0], ankle[2])
@@ -424,8 +473,8 @@ def standing():
     upper_body(0, 0)
     pelvis(0, 0)
     for side in (-1, 1):
-        arm(side, 0, 0, (side * 0.228, 1.115, -0.008), (side * 0.248, 0.875, 0.012), (side * 0.03, -1, 0.06), (0, 0.05, 1), (-side, 0, 0))
-        leg(side, (side * 0.078, 0.875, 0), (side * 0.088, 0.5, 0.008), (side * 0.095, 0.1, -0.008))
+        jointed_arm(side, (side * 0.228, 1.115, -0.008), (side * 0.248, 0.875, 0.012), (side * 0.03, -1, 0.06), (0, 0.05, 1), (-side, 0, 0))
+        jointed_leg(side, (side * 0.078, 0.875, 0), (side * 0.088, 0.5, 0.008), (side * 0.095, 0.1, -0.008))
 
 
 def seated():
@@ -439,23 +488,34 @@ def seated():
 
 
 def collect(pose):
-    """Join the pose's parts per material under an empty named after the pose."""
-    global parts
+    """Join the pose's parts per joint and material under an empty named after the pose."""
     root = bpy.data.objects.new(pose, None)
     bpy.context.collection.objects.link(root)
+
+    # An empty at each joint's pivot. Parents are always listed before their children.
+    nodes, pivots = {None: root}, {None: Vector()}
+    for name, (pivot, parent) in joints.items():
+        node = nodes[name] = bpy.data.objects.new(name, None)
+        bpy.context.collection.objects.link(node)
+        pivots[name] = P(pivot)
+        node.parent = nodes[parent]
+        node.location = pivots[name] - pivots[parent]
+
     groups = {}
-    for obj in parts:
-        groups.setdefault(obj.data.materials[0].name, []).append(obj)
-    for material_name, objs in groups.items():
+    for joint_name, obj in parts:
+        groups.setdefault((joint_name, obj.data.materials[0].name), []).append(obj)
+    for (joint_name, material_name), objs in groups.items():
         bpy.ops.object.select_all(action='DESELECT')
         for obj in objs:
             obj.select_set(True)
         bpy.context.view_layer.objects.active = objs[0]
         bpy.ops.object.join()
         joined = bpy.context.active_object
-        joined.name = joined.data.name = f'{pose}-{material_name}'
-        joined.parent = root
-    parts = []
+        joined.name = joined.data.name = '-'.join(filter(None, (pose, joint_name, material_name)))
+        joined.data.transform(Matrix.Translation(-pivots[joint_name]))
+        joined.parent = nodes[joint_name]
+    parts.clear()
+    joints.clear()
     return root
 
 

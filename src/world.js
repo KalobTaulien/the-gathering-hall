@@ -5,6 +5,7 @@ import { SHIRT_COLORS } from '../shared/avatar.js';
 import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atrium.js';
 import { POSTERS, POSTER_SIZE } from '../shared/posters.js';
 import { APP_LINKS } from '../shared/app-links.js';
+import { createGait } from './walk.js';
 import { makePhoneScreen } from './phone-texture.js';
 import { makePosterTexture } from './poster-texture.js';
 import { makePlasterTexture, makeStoneTexture, makeWoodTexture, scaleBoxUVs } from './surfaces.js';
@@ -253,12 +254,15 @@ async function createPhone(screen) {
   return { model, screenMesh };
 }
 // The visitor figure (blender/make_avatar.py), in the given t-shirt colour. The model holds both a
-// standing and a seated pose; `userData.setPose` picks one. Its geometry and materials are shared
-// between every copy, so never dispose of them per person.
+// standing and a seated pose; `userData.setPose` picks one, and `userData.walk` swings the
+// standing figure's limbs. Its geometry and materials are shared between every copy, so never
+// dispose of them per person.
 function makeFigure(shirt) {
   const figure = new THREE.Group();
   let seated = false,
-    poses = null;
+    poses = null,
+    joints = {};
+  const gait = createGait();
   const showPose = () => {
     if (!poses) return;
     poses.Standing.visible = !seated;
@@ -267,6 +271,16 @@ function makeFigure(shirt) {
   figure.userData.setPose = (value) => {
     seated = value;
     showPose();
+  };
+  // Call once a frame with the metres just covered (negative when stepping backwards).
+  figure.userData.walk = (distance, dt) => {
+    const { angles, drop } = gait(distance, dt);
+    if (!poses) return;
+    for (const [name, angle] of Object.entries(angles)) {
+      joints[name] ??= poses.Standing.getObjectByName(name);
+      if (joints[name]) joints[name].rotation.x = angle;
+    }
+    poses.Standing.position.y = -drop;
   };
   const trim = `#${new THREE.Color(shirt).multiplyScalar(0.7).getHexString()}`;
   loadModel('/models/avatar.glb')
@@ -1302,6 +1316,7 @@ export class HallWorld {
     for (const avatar of this.avatars.values()) {
       avatar.visible = !this.active || avatar.userData.roomId === this.room;
       if (avatar.userData.target) {
+        const { x, z } = avatar.position;
         avatar.position.lerp(avatar.userData.target, Math.min(1, dt * 12));
         // Turn the figure the short way round toward where they are facing.
         const { figure, yaw } = avatar.userData;
@@ -1310,6 +1325,13 @@ export class HallWorld {
           Math.cos(yaw - figure.rotation.y),
         );
         figure.rotation.y += turn * Math.min(1, dt * 12);
+        const dx = avatar.position.x - x,
+          dz = avatar.position.z - z,
+          distance = Math.hypot(dx, dz);
+        // The figure faces -z, so this is how far they went the way they are facing.
+        const ahead = -dx * Math.sin(figure.rotation.y) - dz * Math.cos(figure.rotation.y);
+        // Sidestepping walks forward; only clearly backwards movement reverses the steps.
+        figure.userData.walk(ahead < -distance / 2 ? -distance : distance, dt);
       }
       avatar.userData.label.quaternion.copy(this.camera.quaternion);
     }
