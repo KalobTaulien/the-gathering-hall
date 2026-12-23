@@ -6,6 +6,26 @@ const status = document.getElementById('connection-status');
 const notify = (type, extra = {}) =>
   window.parent.postMessage({ type, ...extra }, window.location.origin);
 
+// Fill the frame, leaving room for Zoom's toolbar below the video. In gallery view the SDK makes
+// the video at least 411/720 of its width tall (and no larger than 1440 x 822), so the width has
+// to follow the height we can afford or the toolbar is pushed out of the frame.
+const GALLERY_ASPECT = 411 / 720;
+const TOOLBAR = 100;
+const fullSize = () => {
+  const height = Math.max(240, window.innerHeight - TOOLBAR);
+  const width = Math.min(window.innerWidth, 1440, Math.floor(height / GALLERY_ASPECT));
+  return { width: Math.max(280, width), height: Math.min(height, 822) };
+};
+const fitToFrame = () => {
+  if (!client || cancelled) return;
+  try {
+    client.updateVideoOptions?.({ viewSizes: { default: fullSize() } });
+  } catch {
+    /* The meeting keeps its previous size if the SDK refuses the update. */
+  }
+};
+window.addEventListener('resize', fitToFrame);
+
 async function leave() {
   cancelled = true;
   try {
@@ -33,10 +53,11 @@ window.addEventListener('message', async (event) => {
       leaveOnPageUnload: true,
       customize: {
         video: {
-          isResizable: true,
-          viewSizes: {
-            default: { width: Math.max(280, Math.min(860, window.innerWidth - 20)), height: 480 },
-          },
+          isResizable: false,
+          viewSizes: { default: fullSize() },
+          // Only the gallery layout honours the size above; the compact speaker layout is a
+          // small fixed-size popup.
+          defaultViewType: 'gallery',
         },
       },
     });
@@ -47,6 +68,12 @@ window.addEventListener('message', async (event) => {
     await client.join({ ...event.data.credentials, userName: event.data.name });
     if (cancelled) return leave();
     status.hidden = true;
+    try {
+      client.setViewType?.('gallery');
+    } catch {
+      /* Keep whatever layout the SDK chose. */
+    }
+    fitToFrame();
     notify('zoom:connected');
   } catch (error) {
     const message =

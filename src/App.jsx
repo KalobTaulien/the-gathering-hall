@@ -1135,7 +1135,11 @@ export default function App() {
               </button>
             </div>
           </div>
-          <div className="touch-controls" aria-label="Touch movement controls">
+          <div
+            className="touch-controls"
+            aria-label="Touch movement controls"
+            onContextMenu={(e) => e.preventDefault()}
+          >
             {[
               ['↑', 0, -1],
               ['←', -1, 0],
@@ -1344,7 +1348,13 @@ export default function App() {
         </Modal>
       )}
       {modal === 'zoom' && room?.zoomId && (
-        <Modal wide title={room.name} eyebrow="THE MEETING SCREEN" onClose={() => setModal(null)}>
+        <Modal
+          wide
+          className="zoom-modal"
+          title={room.name}
+          eyebrow="THE MEETING SCREEN"
+          onClose={() => setModal(null)}
+        >
           <ZoomRoom meeting={room} name={nameRef.current} sessionToken={sessionToken.current} />
         </Modal>
       )}
