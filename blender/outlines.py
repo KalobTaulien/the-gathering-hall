@@ -129,7 +129,19 @@ def embolden(loop, amount):
         n2 = (-(d[1] - b[1]) / v, (d[0] - b[0]) / v)
         k = amount / max(1 + n1[0] * n2[0] + n1[1] * n2[1], 0.6)  # a mitre, limited at sharp corners
         moved.append((b[0] + (n1[0] + n2[0]) * k, b[1] + (n1[1] + n2[1]) * k))
-    return moved
+    # In tight inside corners short edges come out reversed and would leave slivers. Collapse them.
+    kept, i = [], 0
+    while i < len(moved):
+        j = (i + 1) % len(moved)
+        before = (loop[j][0] - loop[i][0], loop[j][1] - loop[i][1])
+        after = (moved[j][0] - moved[i][0], moved[j][1] - moved[i][1])
+        if j and before[0] * after[0] + before[1] * after[1] <= 0:
+            loop[j] = ((loop[i][0] + loop[j][0]) / 2, (loop[i][1] + loop[j][1]) / 2)
+            moved[j] = ((moved[i][0] + moved[j][0]) / 2, (moved[i][1] + moved[j][1]) / 2)
+        else:
+            kept.append(moved[i])
+        i += 1
+    return kept
 
 
 class Lettering:
@@ -139,6 +151,7 @@ class Lettering:
         self.font = bpy.data.fonts.load(str(path))
         self.resolution = resolution
         self.weight = weight  # thickens every stroke by this much on each side
+        self.drawn = {}  # outlines to use instead of the font's own, by character
         self.unit = 1.0
         self.unit = max(y for loop in self._convert('H') for _, y in loop)
         self.pair = self._width('HH')
@@ -175,6 +188,8 @@ class Lettering:
         return points
 
     def glyph(self, char):
+        if char in self.drawn:
+            return self.drawn[char]
         # A serif W has gaps between its crossed strokes that would close up at full weight.
         weight = self.weight * (0.25 if char == 'W' else 1)
         return [embolden(loop, weight) for loop in self._convert(char)]
@@ -187,8 +202,8 @@ class Lettering:
         """How far the pen moves for a character, side bearings included."""
         return self._width(f'H{char}H') - self.pair
 
-    def line(self, text, height, width):
-        """A centred line of text squeezed or stretched to `width`, its middle at (0, 0)."""
+    def line(self, text, height, width, y=0.0):
+        """A centred line of text squeezed or stretched to `width`, its middle at (0, y)."""
         pen, loops = 0.0, []
         for char in text:
             loops += [[(pen + x, y) for x, y in loop] for loop in self.glyph(char)]
@@ -196,7 +211,7 @@ class Lettering:
         left = min(x for loop in loops for x, _ in loop)
         right = max(x for loop in loops for x, _ in loop)
         scale = width / (right - left)
-        return [[((x - (left + right) / 2) * scale, (y - 0.5) * height) for x, y in loop] for loop in loops]
+        return [[((x - (left + right) / 2) * scale, (ly - 0.5) * height + y) for x, ly in loop] for loop in loops]
 
     def arc(self, text, height, radius, start, end, stretch=1.0):
         """Text round a circle, from angle `start` to `end` (degrees, anticlockwise from the right).
@@ -231,6 +246,24 @@ def circle(radius, center=(0, 0), steps=96):
     ]
 
 
+def filled_area(loops, bevel):
+    """The area `fill` should cover: every outline counts for or against, by how many surround it."""
+
+    def inside(p, loop):
+        hit = False
+        for (x0, y0), (x1, y1) in zip(loop, loop[1:] + loop[:1]):
+            if (y0 > p[1]) != (y1 > p[1]) and p[0] < (x1 - x0) * (p[1] - y0) / (y1 - y0) + x0:
+                hit = not hit
+        return hit
+
+    total = 0.0
+    for loop in loops:
+        depth = sum(inside(loop[0], other) for other in loops if other is not loop)
+        total += abs(area(loop)) * (-1 if depth % 2 else 1)
+        total -= bevel * sum(math.dist(p, q) for p, q in zip(loop, loop[1:] + loop[:1]))
+    return total
+
+
 def fill(name, loops, back, front, material, bevel=0.0, scale=1.0, turned=False, rounding=1, smooth_angle=35, open_back=False):
     """A solid plate facing Three's +z, between depths `back` and `front`, and registers it as a
     part. `bevel` rounds its edges without growing the outline, and `turned` faces it backwards.
@@ -255,6 +288,12 @@ def fill(name, loops, back, front, material, bevel=0.0, scale=1.0, turned=False,
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.convert(target='MESH')
     obj = bpy.context.active_object
+    # Outlines that touch, or gaps too fine for the bevel, make the fill spill out of its shape.
+    top = max(v.co.z for v in obj.data.vertices)
+    flat = [f for f in obj.data.polygons if all(top - obj.data.vertices[v].co.z < 1e-6 for v in f.vertices)]
+    got, wanted = sum(f.area for f in flat) / scale**2, filled_area(loops, bevel)
+    if abs(got - wanted) > 0.003 * wanted:
+        raise SystemExit(f'{name}: filled {got:.0f} of {wanted:.0f}, so some outlines collide')
     if open_back:
         bm = bmesh.new()
         bm.from_mesh(obj.data)

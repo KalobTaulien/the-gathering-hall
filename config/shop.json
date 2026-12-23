@@ -5,6 +5,18 @@
       "description": "## Newcomer Chip\n\nWelcome to a new beginning. The CA *Newcomer Keytag* is more than just a keychain—it's a symbol of your first courageous step toward a life of freedom and hope. Often referred to as the *newcomer chip*, this tag represents the moment you surrendered to the program and chose recovery over chaos.\n\nDesigned to be simple, strong, and meaningful, this keytag is given with love and support from the fellowship—reminding you that you never have to walk this path alone. It’s a warm, tangible welcome into Cocaine Anonymous, a token that says, *“You are no longer alone.”*\n\nWhether it's your first meeting or your first day clean, this keytag honors that powerful choice: to show up, to surrender, and to stay.",
       "model": "/models/shop/newcomer-keytag.glb",
       "shopifyUrl": "https://shop.ca.org/products/newcomer-keytags"
+    },
+    {
+      "name": "1 Week Keytag",
+      "description": "A white and green keytag that marks one week in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/1-week-keytag.glb",
+      "shopifyUrl": "https://shop.ca.org/products/1-week-keytags"
+    },
+    {
+      "name": "30 Day Keytag",
+      "description": "A white and blue keytag that marks 30 days in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/30-day-keytag.glb",
+      "shopifyUrl": "https://shop.ca.org/products/30-days-keytags"
     }
   ],
   "medallions": [],

@@ -2,7 +2,7 @@
 
     blender --background --python blender/make_keytags.py -- public/ca-logo.png public/models/shop blender/keytags.blend
 
-A keytag is a white plastic teardrop with gold foil pressed into both faces, hung from a split ring
+A keytag is a white plastic teardrop with coloured foil pressed into both faces, hung from a split ring
 by a small jump ring. The lettering is really sunk into the plastic: each face is a thin plate with
 the design cut out of it, and the foil lies underneath.
 
@@ -53,9 +53,17 @@ SERIF = Lettering(
         '/Library/Fonts/Bookman Old Style Bold.ttf',
         '/System/Library/Fonts/Supplemental/Georgia Bold.ttf',
     ),
-    weight=0.028,
+    weight=0.008,
 )
 SANS = Lettering(first_font('/System/Library/Fonts/Supplemental/Arial Narrow Bold.ttf'), weight=0.02)
+DIGITS = Lettering(first_font('/System/Library/Fonts/Supplemental/Arial Bold.ttf'), resolution=8)
+# The keytags' 1 has a level flag, which Arial's does not.
+DIGITS.drawn['1'] = [
+    [(0.13, 0.69), (0.13, 0.815), (0.26, 0.835), (0.35, 0.88), (0.4, 0.94), (0.42, 1), (0.59, 1), (0.59, 0), (0.385, 0), (0.385, 0.69)]
+]
+
+PLASTIC = c.hex_material('Plastic', '#f3f2ec', 0.38)
+METAL = c.hex_material('Nickel', '#b9b7b0', 0.24, metallic=0.6)
 
 
 def teardrop(inset=0.0):
@@ -137,13 +145,13 @@ def hardware(metal):
 
 
 # ====================================================================== THE TWO FACES ===
-def front_design(title):
+def front_design(centre):
+    """The surround every keytag shares, with its own `centre`."""
     design = band(242, 236.5) + band(231.5, 226) + band(165, 159.5) + band(154.5, 149)
-    design += SERIF.arc("WE’RE HERE AND", 37, 196, 174, 0, stretch=1.02)
-    design += SERIF.arc("WE’RE FREE", 37, 196, 199, 320, stretch=0.98)
-    design += SERIF.arc('TM', 14, 205, 323, 332.5)
-    design += SANS.line(title, 54, 270)
-    return design
+    design += SERIF.arc("WE’RE HERE AND", 38, 196, 174, 0, stretch=1.0)
+    design += SERIF.arc("WE’RE FREE", 38, 196, 198.5, 319, stretch=0.96)
+    design += SANS.arc('TM', 14, 205, 323.5, 331.5)
+    return design + centre
 
 
 def back_design():
@@ -156,28 +164,31 @@ def back_design():
     return [[((x - cx) * k, (y - cy) * k) for x, y in loop] for loop in loops]
 
 
-def face(design, turned, plastic, foil, marks=()):
+def face(design, turned, foil, marks=()):
     # The plate is slightly smaller than the body, which leaves the moulded edge round the rim.
     outline = [teardrop(12), circle(HOLE_R + 2, TIP, 40), *marks]
-    fill('Face', outline + shift(design, DESIGN_Y), BODY - 1, FACE, plastic, bevel=0.45, scale=U, turned=turned, rounding=0, open_back=True)
+    fill('Face', outline + shift(design, DESIGN_Y), BODY - 1, FACE, PLASTIC, bevel=0.45, scale=U, turned=turned, rounding=0, open_back=True)
     foil_disc = shift([circle(246, steps=64)], DESIGN_Y)
     fill('Foil', foil_disc, BODY - 1, BODY + 0.5, foil, scale=U, turned=turned, open_back=True)
 
 
-def keytag(filename, title, offset_x):
-    plastic = c.hex_material('Plastic', '#f3f2ec', 0.38)
-    foil = c.hex_material('GoldFoil', '#b8923e', 0.3, metallic=0.55)
-    metal = c.hex_material('Nickel', '#b9b7b0', 0.24, metallic=0.6)
-    fill('Body', [teardrop(), circle(HOLE_R, TIP, 40)], -BODY, BODY, plastic, bevel=9, scale=U, rounding=3, smooth_angle=50)
+def keytag(filename, foil, centre, offset_x):
+    fill('Body', [teardrop(), circle(HOLE_R, TIP, 40)], -BODY, BODY, PLASTIC, bevel=9, scale=U, rounding=3, smooth_angle=50)
     # Two faint marks beside the hole, left by the mould.
     marks = [circle(12, (side * 48, TIP[1] - 2), 28) for side in (-1, 1)]
-    face(front_design(title), False, plastic, foil, marks)
-    face(back_design(), True, plastic, foil)
-    hardware(metal)
+    face(front_design(centre), False, foil, marks)
+    face(back_design(), True, foil)
+    hardware(METAL)
     c.export(out_dir / filename, offset_x)
 
 
-keytag('newcomer-keytag.glb', 'NEWCOMER', 0)
+gold = c.hex_material('GoldFoil', '#b8923e', 0.3, metallic=0.55)
+green = c.hex_material('GreenFoil', '#0f5533', 0.42, metallic=0.15)
+blue = c.hex_material('BlueFoil', '#12468c', 0.28, metallic=0.4)
+
+keytag('newcomer-keytag.glb', gold, SANS.line('NEWCOMER', 54, 270), 0)
+keytag('1-week-keytag.glb', green, DIGITS.line('1', 121, 56, y=46) + SANS.line('WEEK', 53, 159, y=-68), 0.25)
+keytag('30-day-keytag.glb', blue, DIGITS.line('30', 129, 207, y=33) + SANS.line('DAYS', 59, 148, y=-78), 0.5)
 
 if blend_path:
     bpy.ops.wm.save_as_mainfile(filepath=str(Path(blend_path).resolve()), compress=True)
