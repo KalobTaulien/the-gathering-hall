@@ -123,12 +123,12 @@ Edit [config/meetings.json](config/meetings.json) and restart the server. Config
 - `side`: `left` or `right`; `position`: the room's Z coordinate. The provided positions are `12`, `0`, and `-12`. Positions must be between -14 and 14, with at least 11 units between rooms on the same side.
 - `capacity`: 2–16; determines the number of chairs and the server-enforced room limit.
 - `zoomId`: `null` selects WebRTC. A string of 9–11 digits selects Zoom and adds an interactive screen to the room.
-- `zoomPassword`: a raw Zoom passcode, stored only on the server and supplied only to a guest admitted to that room when joining Zoom.
+- `zoomPassword`: leave this empty, because this file is in a public repository. Set the passcode in the environment instead, as `ZOOM_PASSWORD_` plus the room's `id` in capitals with underscores (`ZOOM_PASSWORD_SERENITY_CIRCLE`). Either the typed passcode or the `pwd` value from a Zoom invite link works. It is supplied only to a guest admitted to that room when joining Zoom.
 - `demo`: `true` prevents Zoom connection attempts for a sample room. Remove it or set it to `false` for a real meeting.
 - `members`: keep this array empty in the file. Actual connected members, seat reservations, audio status, and occupancy are populated live in `/api/config` and the Socket.IO presence stream. Names are not written back to disk, and sample names are never counted as live participants.
 - `schedule`: a human-readable schedule including the timezone. It does not automatically open/close a room.
 
-The supplied **Serenity Circle** has a placeholder Zoom ID and `demo: true`. It displays setup information and never attempts to join that ID.
+**Serenity Circle** is connected to a real Zoom meeting, so joining it from a test or a local copy joins that meeting.
 
 ## Zoom
 
@@ -137,12 +137,12 @@ This uses the official **Zoom Meeting SDK Component View**, hosted on a dedicate
 1. Create a Zoom General app with Meeting SDK enabled.
 2. Create a local `.env` file using [.env.example](.env.example) as the template.
 3. Set `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET` on the server. Do not use client-side `VITE_` variables for credentials.
-4. Put the group's real `zoomId` and `zoomPassword` in the room's JSON configuration and set `demo` to `false`.
+4. Put the group's `zoomId` in the room's JSON configuration, without `demo`, and its passcode in `.env` as described above. On the deployed server, `/etc/gathering-hall.env` takes the place of `.env`.
 5. Restart, enter that room, and select **Open Zoom screen → Join embedded meeting**.
 
 The server issues attendee-only SDK signatures for configured meetings, only after checking the guest's room membership. Secrets and passcodes are excluded from the public config. The SDK controls its microphone/camera consent. Closing the panel leaves the embedded meeting. A separate **Open in Zoom** link is available for real meetings, including when SDK credentials have not been configured; a passcode may be requested there.
 
-No real Zoom meeting or account credentials are included, so a live Zoom join must be verified with the group's account. Account authorization, waiting room, registration, and host settings still apply. The current integration is for ordinary attendee meetings; it does not implement host login, registration tokens, or Zoom OAuth. Component View is primarily for desktop; use the external Zoom link on unsupported mobile browsers.
+No account credentials or passcodes are included in the repository, so verify a live Zoom join after changing them. Account authorization, waiting room, registration, and host settings still apply. The current integration is for ordinary attendee meetings; it does not implement host login, registration tokens, or Zoom OAuth. Component View is primarily for desktop; use the external Zoom link on unsupported mobile browsers.
 
 References: [Zoom Component View](https://developers.zoom.us/docs/meeting-sdk/web/component-view/import-sdk/), [join options](https://developers.zoom.us/docs/meeting-sdk/web/component-view/meetings-webinars/).
 

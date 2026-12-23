@@ -241,6 +241,15 @@ test('Zoom signing is limited to configured meetings and admitted guests', async
   assert.equal((await request('not-configured')).status, 403);
 });
 
+test('Zoom passcodes come from the environment and stay out of the public config', async (t) => {
+  const config = loadConfig({ ZOOM_PASSWORD_SERENITY_CIRCLE: 'private-passcode' });
+  const room = config.meetings.find((meeting) => meeting.id === 'serenity-circle');
+  assert.equal(room.zoomPassword, 'private-passcode');
+  const { url } = await testHall(t, config);
+  const published = await (await fetch(`${url}/api/config`)).text();
+  assert.ok(!published.includes('private-passcode') && !published.includes('zoomPassword'));
+});
+
 test('several public origins may connect and TURN credentials expire', async (t) => {
   const { guest, url } = await testHall(t, loadConfig(), {
     APP_ORIGIN: 'https://192.0.2.1, https://hall.example.org',

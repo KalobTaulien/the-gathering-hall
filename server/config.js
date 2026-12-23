@@ -55,10 +55,18 @@ export function validateConfig(config) {
   return config;
 }
 
-export const loadConfig = () =>
-  validateConfig(
+// Zoom passcodes belong in the environment (ZOOM_PASSWORD_SERENITY_CIRCLE for
+// serenity-circle), because the meetings file is committed to a public repository.
+export function loadConfig(env = process.env) {
+  const config = validateConfig(
     JSON.parse(readFileSync(new URL('../config/meetings.json', import.meta.url), 'utf8')),
   );
+  for (const meeting of config.meetings) {
+    const key = `ZOOM_PASSWORD_${meeting.id.toUpperCase().replaceAll('-', '_')}`;
+    if (env[key]) meeting.zoomPassword = env[key];
+  }
+  return config;
+}
 export function publicMeeting(meeting, members = []) {
   const { zoomPassword, members: configuredMembers, ...publicFields } = meeting;
   return { ...publicFields, members, memberCount: members.length };

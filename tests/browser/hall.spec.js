@@ -17,7 +17,7 @@ async function visit(page, name, action = 'Enter room') {
     .click();
 }
 
-test('welcome, doors, walking, seating, directory, and Zoom example', async ({ page }) => {
+test('welcome, doors, walking, seating, directory, and Zoom screen', async ({ page }) => {
   test.setTimeout(150_000); // software-rendered 3D scene: keep generous headroom
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -51,8 +51,9 @@ test('welcome, doors, walking, seating, directory, and Zoom example', async ({ p
   await page.getByRole('button', { name: 'Stand up' }).click();
   await page.getByRole('button', { name: 'Back to atrium' }).click();
   await visit(page, 'Serenity Circle');
-  await page.getByRole('button', { name: 'View example Zoom screen' }).click();
-  await expect(page.getByText('Example room · no live meeting attached')).toBeVisible();
+  await page.getByRole('button', { name: 'Open Zoom screen' }).click();
+  // Stop short of joining: this is a real meeting.
+  await expect(page.getByRole('button', { name: 'Join embedded meeting' })).toBeVisible();
   await page.getByRole('button', { name: 'Close dialog' }).click();
   await page.getByRole('button', { name: 'Back to atrium' }).click();
   await page.getByRole('button', { name: 'Meetings', exact: true }).click();
