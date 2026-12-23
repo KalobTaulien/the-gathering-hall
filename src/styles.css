@@ -2682,13 +2682,34 @@ kbd {
   text-align: center;
   padding: 21px;
   max-height: 33%;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
   box-shadow: 0 12px 55px #10251e5c;
   background: #fcfbf2;
 }
 .pickup-card h2 {
   margin: 5px 0;
   font: 30px var(--serif);
+}
+/* A long description scrolls by itself, so the buttons always stay in view. */
+.pickup-description {
+  min-height: 0;
+  overflow: auto;
+}
+.pickup-description:has(p + p) {
+  text-align: left;
+  padding: 0 8px 18px 0;
+  /* Fades out at the bottom to show there is more to scroll to. */
+  mask-image: linear-gradient(#000 calc(100% - 24px), transparent);
+}
+.pickup-description em {
+  font-synthesis: style; /* DM Sans is loaded without its italics */
+}
+.pickup-description h3 {
+  font: 17px var(--serif);
+}
+.pickup-description > * + * {
+  margin-top: 8px;
 }
 .pickup-card p {
   font-size: 13px;

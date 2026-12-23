@@ -47,9 +47,9 @@ Turn around at spawn or choose **C.A. Shop** in the Atrium. Open the door with *
 
 Follow the centre aisle to the shopkeeper, or use **Shop guide** to visit a department, the counter or the exit. Click a nearby piece or aim at it and press **E** for **Pickup**. The piece spins in front of you. Drag to turn it by hand, choose **Spin** to resume, or use **Put down**, **E** or **Esc** to return it. Other visitors can still inspect the same piece.
 
-[config/shop.json](config/shop.json) has one array each for `keytags`, `medallions`, `pamphlets`, `books` and `misc`. Each department holds 30 products across three shelves. Its island repeats the first three entries. An empty department displays temporary samples. Adding its first entry replaces that department’s samples.
+[config/shop.json](config/shop.json) has one array each for `keytags`, `medallions`, `pamphlets`, `books` and `misc`. Each department holds 30 products across three shelves. Its island repeats the first three entries. Products fill the shelves from the top left, and temporary samples stand in the places that are still empty.
 
-Each entry takes a `name`, a `description`, a `model` path such as `/models/shop/book.glb` under `public/`, and an optional HTTPS `shopifyUrl`. The link appears only during Pickup and opens in a new tab. Author models upright facing +Z. The hall centres and scales them to fit. Rebuild the client after changing the catalogue.
+Each entry takes a `name`, a `description` (blank lines between paragraphs, `## ` headings and `*italics*`), a `model` path such as `/models/shop/book.glb` under `public/`, and an optional HTTPS `shopifyUrl`. The link appears only during Pickup and opens in a new tab. Author models upright facing +Z. The hall centres and scales them to fit. Rebuild the client after changing the catalogue.
 
 ## Reading beneath the trees
 
@@ -78,6 +78,7 @@ The meeting-room chairs, the atrium tree areas, the meeting-room doors, sconces,
 | [make_roof.py](blender/make_roof.py)                 | `public/models/atrium-truss.glb`, `atrium-roof.glb`, `room-ceiling.glb`                                  | The atrium's pitched glass roof: one king-post timber truss (repeated every 3 m by the hall), the ridge, purlins, glazing bars and a gable with its round window over each end wall. Also each room's coffered ceiling with a ceiling rose and drum pendant.                                                                                                                                             |
 | [make_lights.py](blender/make_lights.py)             | `public/models/hall-pendant.glb`                                                                         | The atrium's pendant lights: brass canopy, cord with collars, turned finial, a green bell-dome shade with cream lining and brass bands, and a glowing globe.                                                                                                                                                                                                                                             |
 | [make_phone.py](blender/make_phone.py)               | `public/models/phone.glb`, `phone-stand.glb`                                                             | The mobile phone and its walnut dock that stand on every room table and the reception desk. The hall paints the phone's `ScreenFace` (an idle screen, then iOS / Android buttons when it is picked up).                                                                                                                                                                                                  |
+| [make_keytags.py](blender/make_keytags.py)           | `public/models/shop/newcomer-keytag.glb`                                                                 | Keytags for the shop, modelled from product photographs: gold foil sunk into white plastic, with the C.A. logo on the back. [outlines.py](blender/outlines.py) traces the logo and sets the lettering.                                                                                                                                                                                                   |
 
 To regenerate a model:
 
@@ -96,6 +97,7 @@ blender --background --python blender/make_roof.py -- public/models blender/roof
 blender --background --python blender/make_lights.py -- public/models/hall-pendant.glb blender/lights.blend
 blender --background --python blender/make_phone.py -- public/models blender/phone.blend
 blender --background --python blender/make_shop.py -- public/models blender/shop.blend
+blender --background --python blender/make_keytags.py -- public/ca-logo.png public/models/shop blender/keytags.blend
 ```
 
 The signs, reception, poster and room scripts share helpers in [blender/common.py](blender/common.py). (The `bpy` pip module works too: `python -m venv .venv && .venv/bin/pip install bpy`, then run the script with that interpreter.)

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import * as THREE from 'three';
+import catalog from '../config/shop.json' with { type: 'json' };
 import { canWalk } from '../shared/layout.js';
 import {
   DEPARTMENTS,
@@ -91,7 +93,7 @@ test('150 shelf positions plus featured islands support Pickup and returning the
   assert.deepEqual(mesh.instanceMatrix.array, before);
 });
 
-test('a populated section features its own model, description and optional shop link', async () => {
+test('a product takes the first shelf place and island, and samples fill the rest', async () => {
   const shop = new THREE.Group();
   const item = {
     name: 'Test book',
@@ -102,14 +104,27 @@ test('a populated section features its own model, description and optional shop 
   const source = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 0.3));
   const targets = buildDisplays(shop, async () => source, { ...empty, books: [item] });
   await Promise.resolve();
-  const books = targets.filter((t) => t.userData.department === 'Books');
-  assert.deepEqual(
-    books.map((t) => t.userData.item),
-    [item, item],
-  );
+  const shelved = targets.filter((t) => t.userData.department === 'Books');
+  assert.equal(shelved.length, 33);
+  const places = new Set(shelved.map((t) => t.parent.position.toArray().join()));
+  assert.equal(places.size, 33, 'every place holds exactly one thing');
+  const books = shelved.filter((t) => t.userData.item === item);
+  assert.equal(books.length, 2);
+  // Books are on the left-hand wall, where the first place is the one furthest from the door.
+  assert.equal(books[0].parent.position.z, Math.max(...shelved.map((t) => t.parent.position.z)));
+  assert.equal(books[0].parent.position.y, Math.max(...shelved.map((t) => t.parent.position.y)));
   const model = books[0].userData.model;
   assert.equal(new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y, 0.32);
   books[0].userData.toggle(false);
   assert.equal(model.visible, false);
   assert.equal(books[1].userData.model.visible, true);
+});
+
+test('every product in the catalogue has a model file and a valid shop link', () => {
+  for (const { id } of DEPARTMENTS)
+    for (const item of catalog[id]) {
+      assert.ok(item.name && item.description);
+      assert.ok(existsSync(new URL('../public' + item.model, import.meta.url)), item.model);
+      if (item.shopifyUrl) assert.equal(new URL(item.shopifyUrl).protocol, 'https:');
+    }
 });

@@ -30,6 +30,22 @@ export function ShopGuide({ onVisit }) {
   );
 }
 
+// Descriptions use a little Markdown: blank lines between paragraphs, ## headings and *italics*.
+function Description({ text }) {
+  return (
+    <div className="pickup-description" tabIndex={0} role="group" aria-label="Description">
+      {text.split(/\n{2,}/).map((block, index) => {
+        const heading = block.startsWith('## ');
+        const Tag = heading ? 'h3' : 'p';
+        const parts = (heading ? block.slice(3) : block).split(/\*([^*]+)\*/);
+        return (
+          <Tag key={index}>{parts.map((part, i) => (i % 2 ? <em key={i}>{part}</em> : part))}</Tag>
+        );
+      })}
+    </div>
+  );
+}
+
 export function ItemView({ selection, world }) {
   const { department, item } = selection;
   const dialog = useRef(null);
@@ -67,7 +83,7 @@ export function ItemView({ selection, world }) {
       <div className="pickup-card">
         <div className="eyebrow">C.A. Shop · {department}</div>
         <h2>{item.name}</h2>
-        <p>{item.description}</p>
+        <Description text={item.description} />
         <div className="pickup-buttons">
           <button onClick={() => spin(!spinning)}>
             {spinning ? <Pause size={15} /> : <Play size={15} />}

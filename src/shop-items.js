@@ -128,6 +128,9 @@ function slotsFor(d) {
 
 function fitted(source) {
   const model = source.clone(true);
+  model.traverse((object) => {
+    if (object.isMesh) object.castShadow = true;
+  });
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
   const factor = 0.32 / Math.max(size.x, size.y, size.z);
@@ -171,24 +174,24 @@ export function buildDisplays(shop, loadModel, products = catalog) {
   for (const [section, d] of DEPARTMENTS.entries()) {
     const slots = slotsFor(d);
     const items = products[d.id];
-    if (items.length) {
-      // An island features the first three entries in its department.
-      slots.forEach((slot, i) => {
-        const item = items[i % (SHELF_COLUMNS * SHELF_ROWS.length)];
-        if (!item) return;
-        loadModel(item.model)
-          .then((source) => makeSpot(slot, d, item, fitted(source)))
-          .catch((error) => console.error('Could not load shop model', item.model, error));
-      });
-      continue;
-    }
+    // Products fill the shelves from the top left, and an island features the first three.
+    const itemAt = (i) => items[i % (SHELF_COLUMNS * SHELF_ROWS.length)];
+    slots.forEach((slot, i) => {
+      const item = itemAt(i);
+      if (!item) return;
+      loadModel(item.model)
+        .then((source) => makeSpot(slot, d, item, fitted(source)))
+        .catch((error) => console.error('Could not load shop model', item.model, error));
+    });
+    // Samples stand in wherever there is no product yet.
     const sample = {
       name: samples[d.id] + ' preview',
       description: 'A display sample. The shop collection is coming soon.',
     };
     colours.forEach((colour, index) => {
+      const batch = slots.filter((_, i) => !itemAt(i) && (i + section) % colours.length === index);
+      if (!batch.length) return;
       const model = sampleModel(d.id, colour);
-      const batch = slots.filter((_, i) => (i + section) % colours.length === index);
       const instances = new THREE.InstancedMesh(model.geometry, model.material, batch.length);
       instances.castShadow = true;
       shop.add(instances);
@@ -251,7 +254,7 @@ export class Pickup {
     this.t = THREE.MathUtils.clamp(this.t + (this.returning ? -1 : 1) * dt * 2.2, 0, 1);
     const e = this.t * this.t * (3 - 2 * this.t);
     if (this.spinning && this.t === 1) this.angle += dt * 0.88;
-    this.object.position.lerpVectors(this.start, new THREE.Vector3(0, 0.077, -0.65), e);
+    this.object.position.lerpVectors(this.start, new THREE.Vector3(0, 0.095, -0.65), e);
     this.object.position.y += Math.sin(pi * e) * 0.065;
     this.object.quaternion.slerpQuaternions(
       this.rotation,

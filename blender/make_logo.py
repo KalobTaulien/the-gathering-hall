@@ -5,7 +5,7 @@ Run headless with Blender (or the `bpy` pip module):
     blender --background --python blender/make_logo.py -- public/ca-logo.png public/models/ca-logo.glb blender/logo.blend
 
 How it works: the logo image is read pixel by pixel, the green ink is outlined with marching
-squares (so the outlines follow the anti-aliased edges smoothly, not the pixel steps), the outlines
+squares in outlines.py (so the outlines follow the anti-aliased edges smoothly, not the pixel steps), the outlines
 are simplified and turned into a filled 2D curve that Blender extrudes, and the result is set in
 relief on a cream disc with a brass rim.
 
@@ -20,8 +20,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402
-import numpy as np  # noqa: E402
 import common as c  # noqa: E402
+from outlines import area, trace_image  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
 image_path = Path(argv[0] if argv else 'public/ca-logo.png').resolve()
@@ -36,108 +36,8 @@ THRESHOLD = 0.45
 
 c.reset()
 
-# ------------------------------------------------------------------ read the image
-image = bpy.data.images.load(str(image_path))
-w, h = image.size
-pixels = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)  # row 0 is the bottom
-rgb, alpha = pixels[..., :3], pixels[..., 3]
-ink = alpha * (1.0 - rgb.mean(axis=2))
-ink = ink / ink.max()
-solid = ink > 0.7
-ink_color = [c.srgb_to_linear(v) for v in np.median(rgb[solid], axis=0)]  # pixels are sRGB
-field = np.zeros((h + 2, w + 2), dtype=np.float32)
-field[1:-1, 1:-1] = ink
-
-
-# ------------------------------------------------------------------ marching squares
-def trace(values, level):
-    """Closed outlines of the region where `values` > `level`, as lists of (x, y) pixel points."""
-    rows, cols = values.shape
-    inside = values > level
-    # Corner bits: 1 = bottom-left, 2 = bottom-right, 4 = top-right, 8 = top-left.
-    bl, br = inside[:-1, :-1], inside[:-1, 1:]
-    tr, tl = inside[1:, 1:], inside[1:, :-1]
-    cases = bl * 1 + br * 2 + tr * 4 + tl * 8
-
-    def point(edge):
-        kind, i, j = edge
-        if kind == 'h':  # between (i, j) and (i, j + 1)
-            a, b = values[i, j], values[i, j + 1]
-            t = (level - a) / (b - a)
-            return (j + t, i)
-        a, b = values[i, j], values[i + 1, j]  # 'v': between (i, j) and (i + 1, j)
-        t = (level - a) / (b - a)
-        return (j, i + t)
-
-    # Edges of cell (i, j): bottom, right, top, left.
-    def edges(i, j):
-        return ('h', i, j), ('v', i, j + 1), ('h', i + 1, j), ('v', i, j)
-
-    # Segments per case, as pairs of edge indices (bottom 0, right 1, top 2, left 3). Each crossing
-    # point is shared by exactly two segments (one from each cell beside it), so walking the
-    # neighbours closes every outline; direction does not matter for Blender's fill.
-    table = {
-        1: [(3, 0)], 2: [(0, 1)], 3: [(3, 1)], 4: [(1, 2)], 6: [(0, 2)], 7: [(3, 2)],
-        8: [(2, 3)], 9: [(2, 0)], 11: [(2, 1)], 12: [(1, 3)], 13: [(1, 0)], 14: [(0, 3)],
-    }
-    neighbours = {}
-    for i, j in zip(*np.nonzero((cases > 0) & (cases < 15))):
-        case = int(cases[i, j])
-        e = edges(i, j)
-        if case in (5, 10):
-            joined = values[i : i + 2, j : j + 2].mean() > level  # ink joins across the middle
-            if (case == 5) == joined:
-                segments = [(3, 2), (1, 0)]
-            else:
-                segments = [(3, 0), (1, 2)]
-        else:
-            segments = table[case]
-        for a, b in segments:
-            neighbours.setdefault(e[a], []).append(e[b])
-            neighbours.setdefault(e[b], []).append(e[a])
-    loops, seen = [], set()
-    for start in neighbours:
-        if start in seen:
-            continue
-        loop, previous, edge = [], None, start
-        while edge not in seen:
-            seen.add(edge)
-            loop.append(edge)
-            options = neighbours[edge]
-            nxt = options[0] if options[0] != previous else options[-1]
-            previous, edge = edge, nxt
-        loops.append([point(e) for e in loop])
-    return loops
-
-
-def simplify(points, tolerance):
-    """Douglas-Peucker on a closed loop."""
-
-    def rdp(pts):
-        if len(pts) < 3:
-            return pts
-        a, b = np.array(pts[0]), np.array(pts[-1])
-        ab = b - a
-        length = np.hypot(*ab) or 1e-9
-        arr = np.array(pts[1:-1])
-        dist = np.abs(ab[0] * (arr[:, 1] - a[1]) - ab[1] * (arr[:, 0] - a[0])) / length
-        k = int(dist.argmax())
-        if dist[k] > tolerance:
-            return rdp(pts[: k + 2])[:-1] + rdp(pts[k + 1 :])
-        return [pts[0], pts[-1]]
-
-    half = len(points) // 2
-    return rdp(points[: half + 1])[:-1] + rdp(points[half:] + [points[0]])[:-1]
-
-
-def area(points):
-    x = np.array([p[0] for p in points])
-    y = np.array([p[1] for p in points])
-    return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
-
-
-loops = [simplify(loop, 0.4) for loop in trace(field, THRESHOLD)]
-loops = [loop for loop in loops if len(loop) >= 3 and abs(area(loop)) > 4]
+# ------------------------------------------------------------------ trace the image
+loops, ink_color = trace_image(image_path, THRESHOLD)
 # Scale: the outer ring is the loop with the largest area.
 outer = max(loops, key=lambda loop: abs(area(loop)))
 xs = [p[0] for p in outer]
