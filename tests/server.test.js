@@ -7,6 +7,7 @@ import { createHallServer } from '../server/app.js';
 import { loadConfig, validateConfig } from '../server/config.js';
 import { canWalk, roomAt } from '../shared/layout.js';
 import { hallwayGain } from '../shared/atrium.js';
+import { SHIRT_COLORS } from '../shared/avatar.js';
 
 test('configuration rejects overlapping rooms and malformed Zoom IDs', () => {
   const config = loadConfig();
@@ -529,3 +530,13 @@ test(
     assert.ok((await hallway('ask-unmute')).error);
   },
 );
+
+test('each sign-in gets a t-shirt colour that everyone sees', async (t) => {
+  const { guest, server } = await testHall(t);
+  const alice = await guest('Alice');
+  const shirt = server.guests.get(alice.id).shirt;
+  assert.ok(SHIRT_COLORS.includes(shirt));
+  const seen = once(alice.socket, 'presence');
+  await guest('Bob');
+  assert.equal((await seen)[0].guests.find((g) => g.id === alice.id).shirt, shirt);
+});

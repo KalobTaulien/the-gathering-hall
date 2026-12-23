@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { canWalk, chairPosition, roomAt, roomCenter, roomSign } from '../shared/layout.js';
+import { GREETER, canWalk, chairPosition, roomAt, roomCenter, roomSign } from '../shared/layout.js';
+import { SHIRT_COLORS } from '../shared/avatar.js';
 import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atrium.js';
 import { POSTERS, POSTER_SIZE } from '../shared/posters.js';
 import { APP_LINKS } from '../shared/app-links.js';
@@ -251,6 +252,47 @@ async function createPhone(screen) {
   });
   return { model, screenMesh };
 }
+// The visitor figure (blender/make_avatar.py), in the given t-shirt colour. The model holds both a
+// standing and a seated pose; `userData.setPose` picks one. Its geometry and materials are shared
+// between every copy, so never dispose of them per person.
+function makeFigure(shirt) {
+  const figure = new THREE.Group();
+  let seated = false,
+    poses = null;
+  const showPose = () => {
+    if (!poses) return;
+    poses.Standing.visible = !seated;
+    poses.Seated.visible = seated;
+  };
+  figure.userData.setPose = (value) => {
+    seated = value;
+    showPose();
+  };
+  const trim = `#${new THREE.Color(shirt).multiplyScalar(0.7).getHexString()}`;
+  loadModel('/models/avatar.glb')
+    .then((model) => {
+      const visual = model.clone(true);
+      visual.traverse((object) => {
+        if (!object.isMesh) return;
+        const name = object.material.name;
+        if (name === 'Shirt') object.material = tintedMaterial(object.material, shirt);
+        if (name === 'ShirtTrim') object.material = tintedMaterial(object.material, trim);
+        object.castShadow = true;
+        object.receiveShadow = true;
+      });
+      poses = {
+        Standing: visual.getObjectByName('Standing'),
+        Seated: visual.getObjectByName('Seated'),
+      };
+      showPose();
+      figure.add(visual);
+    })
+    .catch((error) => console.error('Could not load the avatar model', error));
+  return figure;
+}
+// The seated pose is modelled for a seat between the chair cushion and the tree bench in height.
+const SEATED_LIFT = { chair: 0.025, bench: -0.045 };
+
 const chairMaterials = new Map();
 function chairMaterial(source, tint) {
   const key = `${source.name}:${source.name === 'Fabric' ? tint : ''}`;
@@ -406,6 +448,11 @@ export class HallWorld {
         }),
       },
     });
+    // Someone behind the desk to welcome people in.
+    const greeter = makeFigure(SHIRT_COLORS[4]);
+    greeter.position.set(GREETER.x, 0, GREETER.z);
+    greeter.rotation.y = Math.PI; // the figure faces -z; turn it toward the atrium
+    scene.add(greeter);
     // The phone on the desk, facing visitors.
     this.addPhone({ x: 0.3, y: 1.18, z: -17.82, rotationY: 0 });
     for (const tree of ATRIUM_TREES) {
@@ -1060,7 +1107,8 @@ export class HallWorld {
     for (const [id, avatar] of this.avatars)
       if (!ids.has(id)) {
         this.scene.remove(avatar);
-        this.disposeObject(avatar);
+        // Only the name label is this person's own; the figure shares its model's resources.
+        this.disposeObject(avatar.userData.label);
         this.avatars.delete(id);
       }
     for (const guest of guests) {
@@ -1068,13 +1116,8 @@ export class HallWorld {
       let avatar = this.avatars.get(guest.id);
       if (!avatar) {
         avatar = new THREE.Group();
-        const color = ['#72856b', '#9e8054', '#788c99', '#a9785e'][guest.name.length % 4];
-        cylinder(avatar, 0.21, 0.28, 0.72, 0, 0.98, 0, mat(color), 16);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), mat('#d2ba94'));
-        head.position.y = 1.58;
-        avatar.add(head);
-        for (const x of [-0.13, 0.13])
-          cylinder(avatar, 0.09, 0.08, 0.62, x, 0.32, 0, palette.black, 10);
+        avatar.userData.figure = makeFigure(guest.shirt);
+        avatar.add(avatar.userData.figure);
         this.scene.add(avatar);
         this.avatars.set(guest.id, avatar);
       }
@@ -1099,19 +1142,26 @@ export class HallWorld {
           { fontSize: 140, subFontSize: 64, subColor: '#f7d697' },
         );
       }
+      const seated = guest.seat !== null || Boolean(guest.atriumSeat);
       avatar.userData.roomId = guest.roomId;
-      avatar.userData.seated = guest.seat !== null || Boolean(guest.atriumSeat);
+      avatar.userData.lift = guest.atriumSeat ? SEATED_LIFT.bench : seated ? SEATED_LIFT.chair : 0;
+      avatar.userData.figure.userData.setPose(seated);
+      avatar.userData.label.position.y = seated ? 1.72 : 2.02;
+      const placed = Boolean(avatar.userData.target);
       this.moveMember(guest.id, guest.position);
+      // Someone who has just appeared stands where they are rather than gliding in.
+      if (!placed && avatar.userData.target) {
+        avatar.position.copy(avatar.userData.target);
+        avatar.userData.figure.rotation.y = avatar.userData.yaw;
+      }
     }
   }
   moveMember(id, position) {
     const avatar = this.avatars.get(id);
-    if (avatar && position)
-      avatar.userData.target = new THREE.Vector3(
-        position.x,
-        avatar.userData.seated ? -0.35 : 0,
-        position.z,
-      );
+    if (avatar && position) {
+      avatar.userData.target = new THREE.Vector3(position.x, avatar.userData.lift, position.z);
+      avatar.userData.yaw = position.yaw || 0;
+    }
   }
   resize() {
     const { clientWidth: w, clientHeight: h } = this.container;
@@ -1251,8 +1301,16 @@ export class HallWorld {
     }
     for (const avatar of this.avatars.values()) {
       avatar.visible = !this.active || avatar.userData.roomId === this.room;
-      if (avatar.userData.target)
+      if (avatar.userData.target) {
         avatar.position.lerp(avatar.userData.target, Math.min(1, dt * 12));
+        // Turn the figure the short way round toward where they are facing.
+        const { figure, yaw } = avatar.userData;
+        const turn = Math.atan2(
+          Math.sin(yaw - figure.rotation.y),
+          Math.cos(yaw - figure.rotation.y),
+        );
+        figure.rotation.y += turn * Math.min(1, dt * 12);
+      }
       avatar.userData.label.quaternion.copy(this.camera.quaternion);
     }
     this.renderer.render(this.scene, this.camera);

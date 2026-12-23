@@ -1,11 +1,12 @@
 import express from 'express';
 import { createServer } from 'node:http';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import { Server } from 'socket.io';
 import { rateLimit } from 'express-rate-limit';
 import { SignJWT } from 'jose';
 import { publicMeeting } from './config.js';
-import { roomAt, chairPosition } from '../shared/layout.js';
+import { roomAt, roomCenter, chairPosition } from '../shared/layout.js';
+import { SHIRT_COLORS } from '../shared/avatar.js';
 import { atriumSeatPosition, hallwayGain } from '../shared/atrium.js';
 
 // With TURN_SECRET, coturn accepts any username that is a future expiry time
@@ -61,6 +62,7 @@ export function createHallServer(config, env = process.env) {
   const member = (guest) => ({
     id: guest.id,
     name: guest.name,
+    shirt: guest.shirt,
     roomId: guest.roomId,
     moderator: guest.moderator,
     chairperson: guest.chairperson,
@@ -214,6 +216,7 @@ export function createHallServer(config, env = process.env) {
         id: socket.id,
         sessionToken,
         name,
+        shirt: SHIRT_COLORS[randomInt(SHIRT_COLORS.length)],
         roomId: null,
         moderator: false,
         chairperson: false,
@@ -365,7 +368,12 @@ export function createHallServer(config, env = process.env) {
       if (seat !== null && membersOf(meeting.id).some((g) => g.id !== guest.id && g.seat === seat))
         return ack({ error: 'Someone is already in that seat.' });
       guest.seat = seat;
-      if (seat !== null) guest.position = { ...chairPosition(meeting, seat), yaw: 0 };
+      if (seat !== null) {
+        const { x, z } = chairPosition(meeting, seat),
+          center = roomCenter(meeting);
+        // Seated guests face the middle of the circle.
+        guest.position = { x, z, yaw: Math.atan2(x - center.x, z - center.z) };
+      }
       ack({ ok: true });
       publish();
     });

@@ -51,10 +51,11 @@ The catalog is a checked-in snapshot, not a crawler: update the JSON when A.A. c
 
 ## Blender models
 
-The meeting-room chairs, the atrium tree areas, the meeting-room doors, sconces, signs, rugs and trees, the reading signs, and the reception desk are modelled in Blender, not built in Three.js. Each script in [blender/](blender/) generates its model, saves a `.blend` next to it, and exports a `.glb` into `public/models/`, which the hall loads at runtime.
+The meeting-room chairs, the atrium tree areas, the meeting-room doors, sconces, signs, rugs and trees, the reading signs, the reception desk, and the people are modelled in Blender, not built in Three.js. Each script in [blender/](blender/) generates its model, saves a `.blend` next to it, and exports a `.glb` into `public/models/`, which the hall loads at runtime.
 
 | Script                                               | Output                                                                                                   | Notes                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [make_avatar.py](blender/make_avatar.py)             | `public/models/avatar.glb`                                                                               | The visitor figure (face, hair, hands, t-shirt, jeans, sneakers) in a standing and a seated pose, also used for the person behind the reception desk. The "Shirt" materials are tinted with a colour the server picks at random at each sign-in (`shared/avatar.js`).                                     |
 | [make_chair.py](blender/make_chair.py)               | `public/models/chair.glb`                                                                                | Cushions use a neutral "Fabric" material that is tinted with each meeting's colour.                                                                                                                                                                                                                       |
 | [make_atrium_tree.py](blender/make_atrium_tree.py)   | `public/models/atrium-tree.glb`                                                                          | Planter, tree and the circular bench. Seats sit on the 1.7 m radius in `shared/atrium.js`.                                                                                                                                                                                                                |
 | [make_door.py](blender/make_door.py)                 | `public/models/door.glb`, `door-frame.glb`, `wall-sconce.glb`                                            | Panelled and glazed door leaf (opened by the hall), its frame and casings, and the brass wall sconce.                                                                                                                                                                                                     |
@@ -71,6 +72,7 @@ The meeting-room chairs, the atrium tree areas, the meeting-room doors, sconces,
 To regenerate a model:
 
 ```bash
+blender --background --python blender/make_avatar.py -- public/models/avatar.glb blender/avatar.blend
 blender --background --python blender/make_chair.py -- public/models/chair.glb blender/chair.blend
 blender --background --python blender/make_atrium_tree.py -- public/models/atrium-tree.glb blender/atrium-tree.blend
 blender --background --python blender/make_door.py -- public/models blender/door.blend
