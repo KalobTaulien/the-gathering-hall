@@ -101,6 +101,7 @@ Edit [config/meetings.json](config/meetings.json) and restart the server. Config
   "meetings": [
     {
       "id": "a-new-day",
+      "adminPinEnv": "ADMIN_PIN_A_NEW_DAY",
       "name": "A New Day",
       "subtitle": "There is a place for you here.",
       "description": "Your meeting information.",
@@ -120,6 +121,7 @@ Edit [config/meetings.json](config/meetings.json) and restart the server. Config
 ```
 
 - `id`: unique lowercase slug.
+- `adminPinEnv` names the private environment variable holding this room's six-digit chairperson PIN. Use a different `ADMIN_PIN_` key for each room. Keep the digits out of this public file.
 - `side`: `left` or `right`; `position`: the room's Z coordinate. The provided positions are `12`, `0`, and `-12`. Positions must be between -14 and 14, with at least 11 units between rooms on the same side.
 - `capacity`: 2–16; determines the number of chairs and the server-enforced room limit.
 - `zoomId`: `null` selects WebRTC. A string of 9–11 digits selects Zoom and adds an interactive screen to the room.
@@ -129,6 +131,30 @@ Edit [config/meetings.json](config/meetings.json) and restart the server. Config
 - `schedule`: a human-readable schedule including the timezone. It does not automatically open/close a room.
 
 **Serenity Circle** is connected to a real Zoom meeting, so joining it from a test or a local copy joins that meeting.
+
+## Hall moderator
+
+In the atrium, select **Claim Moderator** and enter the six digits stored in `MODERATOR_PIN`. This PIN must differ from every room PIN. The same provisioning and attempt limits described below apply. One moderator can hold the role at a time. It follows them between rooms until they leave the hall or disconnect.
+
+The **Moderator** button in the header shows the total online. Open it from anywhere to see a live roster grouped by hallway and meeting room, including each person's role and hall audio status. Use the links to go directly to a room. The moderator can enter a full room without increasing the number of seats. The roster does not connect anyone to audio.
+
+- In the hallway, select a person to manage hallway audio. In a meeting room, the moderator has **Chairperson controls** alongside the room's chairperson. The chairperson cannot moderate the moderator or undo a moderator's mute. Each mute lock ends when its issuer leaves that space or loses the role.
+- To appoint someone, enter their room, select their name and choose **Grant Chairperson**. If the room already has a chairperson, confirm the transfer. The new chairperson keeps the role when the moderator moves on. They never need the room PIN for this appointment.
+- **Remove from hall** is available everywhere in the moderator's roster. Confirming disconnects that person from the hall. This does not ban them from returning. Use **Kick out** in the current room to send someone to the atrium instead.
+
+## Chairperson controls
+
+`npm run dev` and `npm start` generate missing PINs in the ignored local `.env` file. The deployment script does the same in `/etc/gathering-hall.env` on the server. Existing PINs are preserved. To rotate a PIN, change its value to six digits (leading zeroes are fine) and restart the server. Share each PIN privately with the person responsible for that role.
+
+Enter a room and select **Claim Chairperson**. Enter the room PIN to get the Chairperson tag on your name and open the live participant list. Five failed attempts in one minute temporarily pause claims for that room. There is one chairperson per room. Leaving, switching rooms or disconnecting releases the role.
+
+Open **Chairperson controls** and select another participant.
+
+- **Ask to mute** and **Ask to unmute** let the participant accept or decline. Only the participant can turn their microphone on.
+- **Force mute** disables their microphone and silences playback for everyone on room audio. The mute lock lasts through audio reconnects. Asking them to unmute or either person leaving the room releases the lock and leaves the microphone off.
+- **Kick out** asks for confirmation, releases their seat, closes room audio and returns them to the atrium. They can re-enter.
+
+Microphone controls apply to hall audio. In a Zoom room, removing a hall participant closes their embedded screen. Zoom hosts manage Zoom audio and anyone connected through an external Zoom client.
 
 ## Zoom
 
@@ -187,7 +213,7 @@ General notes:
 
 - Run one Node server behind an HTTPS reverse proxy that supports WebSocket upgrades, and set `APP_ORIGIN` to the exact public origin (for example, `https://hall.example.org`), or several separated by commas.
 - A single server holds live presence and reservations in memory. Server restarts clear presence; reconnecting clients return to the atrium with audio off. Multi-instance deployment would require shared state and a Socket.IO adapter.
-- This is an open, nickname-based hall. There is no member authentication, host moderation, waiting room for WebRTC, or persistent membership database. Use a controlled audience until your group's access and moderation requirements are implemented.
+- This is an open, nickname-based hall with PIN-protected chairperson controls. There is no member authentication, waiting room for WebRTC, or persistent membership database.
 - The application does not record conversations or persist names. Zoom has its own privacy, consent, and recording controls. Remote fonts load from Google Fonts; system fonts are used if they are unavailable.
 - This independent community project is not affiliated with or endorsed by Cocaine Anonymous World Services. It includes no official C.A. logo or claims of endorsement.
 

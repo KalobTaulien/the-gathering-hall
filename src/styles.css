@@ -779,6 +779,8 @@ kbd {
 }
 .room-panel {
   position: absolute;
+  max-height: max(160px, calc(100dvh - 245px));
+  overflow-y: auto;
   left: 34px;
   bottom: 108px;
   width: 302px;
@@ -843,6 +845,101 @@ kbd {
 }
 .member-row > span:nth-child(2) {
   flex: 1;
+  overflow-wrap: anywhere;
+}
+.chair-badge {
+  background: #e5ecda;
+  border-radius: 4px;
+  color: #385b3d;
+  padding: 4px 7px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.chair-button,
+.chair-select,
+.chair-options button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 5px;
+  color: var(--green);
+  background: #edf1e6;
+  font-size: 12px;
+  padding: 10px 12px;
+}
+.chair-button {
+  width: 100%;
+  font-size: 11px;
+  margin-bottom: 10px;
+}
+.chair-button svg:last-child {
+  margin-left: auto;
+}
+.chair-claim,
+.chair-tools,
+.modal-heading + .leave-content {
+  margin-top: 22px;
+}
+.chair-claim {
+  display: grid;
+  gap: 14px;
+}
+.chair-claim input {
+  background: white;
+  border: 1px solid #c7d2bd;
+  border-radius: 5px;
+  padding: 12px;
+  text-align: center;
+  font-size: 22px;
+  letter-spacing: 0.45em;
+}
+.chair-tools {
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.chair-tools > p {
+  margin: 12px 0;
+}
+.chair-member {
+  border-bottom: 1px solid var(--line);
+}
+.chair-select {
+  width: 100%;
+  background: transparent;
+  text-align: left;
+  padding: 12px 6px;
+}
+.chair-select:disabled {
+  opacity: 1;
+}
+.chair-select strong {
+  flex: 1;
+  font-size: 13px;
+}
+.chair-select[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.chair-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 6px 15px;
+}
+.chair-options p {
+  width: 100%;
+}
+.chair-button:hover,
+.chair-select:enabled:hover,
+.chair-options button:enabled:hover {
+  background: #dee8d4;
+}
+.chair-options .kick {
+  background: #f6e9e2;
+  color: #954433;
+}
+.chair-options .kick:enabled:hover {
+  background: #f3d7ce;
 }
 .member-row small {
   font-size: 9px;
@@ -2406,4 +2503,70 @@ kbd {
   margin-left: 8px;
   font-size: 9px;
   opacity: 0.6;
+}
+
+/* Hall-wide roster and the persistent moderator shortcut. */
+.moderator-button {
+  white-space: nowrap;
+  color: var(--green);
+}
+.moderator-button > span,
+.roster-heading h3 span {
+  display: inline-block;
+  background: var(--green);
+  color: var(--cream);
+  padding: 2px 6px;
+  border-radius: 12px;
+  font:
+    500 10px 'DM Sans',
+    sans-serif;
+  vertical-align: middle;
+}
+.roster-heading,
+.mic-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.roster-heading {
+  justify-content: space-between;
+  padding: 4px 10px;
+  min-height: 44px;
+  margin-top: 12px;
+  background: #edf1e6;
+  border-radius: 5px;
+}
+.roster-heading h3 {
+  font: 20px var(--serif);
+}
+.roster-heading .text-button,
+.roster-heading > span {
+  color: #44604b;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.hall-roster section > p {
+  margin: 10px 0;
+}
+.chair-select .member-avatar,
+.mic-status {
+  flex-shrink: 0;
+}
+@media (max-width: 580px) {
+  .in-hall .header:has(.moderator-button) .brand > span {
+    display: none;
+  }
+  .chair-select {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chair-select strong {
+    min-width: 62px;
+  }
+  .mic-status {
+    font-size: 10px;
+  }
+  .moderator-button {
+    min-height: 32px;
+  }
 }

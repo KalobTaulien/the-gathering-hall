@@ -12,6 +12,8 @@ export class RoomVoice {
     this.nearby = new Map();
     this.context = null;
     this.generation = 0;
+    this.silenced = new Set();
+    this.muteRevision = 0;
     this.muted = true;
     this.connected = false;
     this.handleSignal = (data) => {
@@ -100,14 +102,16 @@ export class RoomVoice {
     if (this.roomId !== null) return;
     const existing = this.nearby.get(id);
     if (existing?.linkId === linkId) {
-      existing.node.gain.setTargetAtTime(gain, this.context.currentTime, 0.035);
+      existing.gain = gain;
+      if (!this.silenced.has(id))
+        existing.node.gain.setTargetAtTime(gain, this.context.currentTime, 0.035);
       return;
     }
     if (existing) this.removePeer(id);
     const node = this.context.createGain();
-    node.gain.value = gain;
+    node.gain.value = this.silenced.has(id) ? 0 : gain;
     node.connect(this.context.destination);
-    this.nearby.set(id, { linkId, node });
+    this.nearby.set(id, { linkId, node, gain });
     this.onState({ nearby: this.nearby.size });
     const peer = this.createPeer(id, !initiate);
     if (initiate) this.offer(id, peer).catch(() => this.connectionError(id, peer));
@@ -146,7 +150,7 @@ export class RoomVoice {
         audio = document.createElement('audio');
         // Keep the remote stream playing for WebRTC, but route all hallway
         // sound through Web Audio so mobile devices also respect the gain.
-        audio.muted = Boolean(link);
+        audio.muted = Boolean(link) || this.silenced.has(id);
         audio.autoplay = true;
         audio.setAttribute('playsinline', '');
         document.body.appendChild(audio);
@@ -206,9 +210,40 @@ export class RoomVoice {
       }
     }
   }
-  async toggleMute() {
-    if (!this.connected || this.requestingMic) return;
+  syncModeration(guests) {
+    const previous = this.silenced;
+    this.silenced = new Set(guests.filter((guest) => guest.forceMuted).map((guest) => guest.id));
+    // Room audio travels directly between peers. Silence playback on every
+    // listener as well as disabling the sender's actual microphone track.
+    for (const [id, audio] of this.audio) {
+      if (this.roomId) audio.muted = this.silenced.has(id);
+    }
+    // In the hallway Web Audio bypasses the muted HTML audio element.
+    for (const [id, link] of this.nearby) {
+      if (previous.has(id) === this.silenced.has(id)) continue;
+      const now = this.context.currentTime;
+      link.node.gain.cancelScheduledValues(now);
+      link.node.gain.setValueAtTime(this.silenced.has(id) ? 0 : link.gain, now);
+    }
+    if (!previous.has(this.socket.id) && this.silenced.has(this.socket.id)) {
+      this.muteRevision++;
+      this.muted = true;
+      this.stream?.getAudioTracks().forEach((track) => {
+        track.enabled = false;
+      });
+      this.onState({ muted: true });
+    }
+  }
+  async toggleMute(muted = !this.muted) {
+    if (
+      !this.connected ||
+      this.requestingMic ||
+      this.silenced.has(this.socket.id) ||
+      muted === this.muted
+    )
+      return;
     const generation = this.generation;
+    const revision = this.muteRevision;
     try {
       if (!this.stream) {
         this.requestingMic = true;
@@ -229,7 +264,8 @@ export class RoomVoice {
           if (generation !== this.generation) return;
         }
       }
-      this.muted = !this.muted;
+      if (revision !== this.muteRevision) return;
+      this.muted = muted;
       this.stream.getAudioTracks().forEach((track) => {
         track.enabled = !this.muted;
       });

@@ -11,6 +11,7 @@ export function validateConfig(config) {
   )
     throw new Error('Provide hallName and at least one meeting.');
   const ids = new Set();
+  const pinKeys = new Set();
   for (const meeting of config.meetings) {
     if (
       !meeting ||
@@ -20,6 +21,13 @@ export function validateConfig(config) {
     )
       throw new Error('Meeting IDs must be unique lowercase slugs.');
     ids.add(meeting.id);
+    if (
+      typeof meeting.adminPinEnv !== 'string' ||
+      !/^ADMIN_PIN_[A-Z0-9_]+$/.test(meeting.adminPinEnv) ||
+      pinKeys.has(meeting.adminPinEnv)
+    )
+      throw new Error(`Provide a unique ADMIN_PIN_ environment key for ${meeting.id}.`);
+    pinKeys.add(meeting.adminPinEnv);
     if (typeof meeting.name !== 'string' || !meeting.name.trim() || meeting.name.length > 80)
       throw new Error(`Invalid name for ${meeting.id}.`);
     if (
@@ -55,19 +63,35 @@ export function validateConfig(config) {
   return config;
 }
 
-// Zoom passcodes belong in the environment (ZOOM_PASSWORD_SERENITY_CIRCLE for
-// serenity-circle), because the meetings file is committed to a public repository.
+function readPin(env, key) {
+  const pin = env[key] ?? '';
+  if (typeof pin !== 'string' || (pin && !/^\d{6}$/.test(pin)))
+    throw new Error(`${key} must be exactly six digits.`);
+  return pin;
+}
+
+// PINs and Zoom passcodes belong in the environment because the meetings file is public.
 export function loadConfig(env = process.env) {
   const config = validateConfig(
     JSON.parse(readFileSync(new URL('../config/meetings.json', import.meta.url), 'utf8')),
   );
+  config.moderatorPin = readPin(env, 'MODERATOR_PIN');
   for (const meeting of config.meetings) {
+    meeting.adminPin = readPin(env, meeting.adminPinEnv);
+    if (config.moderatorPin && config.moderatorPin === meeting.adminPin)
+      throw new Error('MODERATOR_PIN must be different from the room PINs.');
     const key = `ZOOM_PASSWORD_${meeting.id.toUpperCase().replaceAll('-', '_')}`;
     if (env[key]) meeting.zoomPassword = env[key];
   }
   return config;
 }
 export function publicMeeting(meeting, members = []) {
-  const { zoomPassword, members: configuredMembers, ...publicFields } = meeting;
+  const {
+    adminPin,
+    adminPinEnv,
+    zoomPassword,
+    members: configuredMembers,
+    ...publicFields
+  } = meeting;
   return { ...publicFields, members, memberCount: members.length };
 }

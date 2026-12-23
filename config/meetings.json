@@ -3,6 +3,7 @@
   "meetings": [
     {
       "id": "a-new-day",
+      "adminPinEnv": "ADMIN_PIN_A_NEW_DAY",
       "name": "A New Day",
       "subtitle": "There is a place for you here.",
       "description": "An open, welcoming space to share experience, strength, and hope. New to C.A.? You are in the right place. Listening is always welcome.",
@@ -19,6 +20,7 @@
     },
     {
       "id": "serenity-circle",
+      "adminPinEnv": "ADMIN_PIN_SERENITY_CIRCLE",
       "name": "Serenity Circle",
       "subtitle": "One day. One moment. Together.",
       "description": "This room meets on Zoom. Open the screen on the wall to join the meeting from right here in the hall, or open it in the Zoom app.",
@@ -35,6 +37,7 @@
     },
     {
       "id": "experience-strength-hope",
+      "adminPinEnv": "ADMIN_PIN_EXPERIENCE_STRENGTH_HOPE",
       "name": "Experience, Strength & Hope",
       "subtitle": "Our stories bring us together.",
       "description": "A space for sharing our experience, strength, and hope with one another. Take a seat in the circle and join the conversation at your own pace.",
@@ -51,6 +54,7 @@
     },
     {
       "id": "one-step-at-a-time",
+      "adminPinEnv": "ADMIN_PIN_ONE_STEP_AT_A_TIME",
       "name": "One Step at a Time",
       "subtitle": "A little progress, every day.",
       "description": "Connect with others to discuss the Twelve Steps and your experience of recovery. Bring your group's approved literature and a willingness to listen.",
@@ -67,6 +71,7 @@
     },
     {
       "id": "keep-coming-back",
+      "adminPinEnv": "ADMIN_PIN_KEEP_COMING_BACK",
       "name": "Keep Coming Back",
       "subtitle": "You do not have to do this alone.",
       "description": "Pull up a chair and connect. Whether this is your first meeting or your thousandth, there is room for you in the circle.",
@@ -83,6 +88,7 @@
     },
     {
       "id": "the-coffee-room",
+      "adminPinEnv": "ADMIN_PIN_THE_COFFEE_ROOM",
       "name": "The Coffee Room",
       "subtitle": "Stay a little. Say hello.",
       "description": "An informal space for fellowship before or after a meeting. Meet someone new, catch up, or simply enjoy a little company.",

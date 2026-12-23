@@ -69,7 +69,7 @@ function makeTextTexture(text, subtext, width, height, options = {}) {
   }
   ctx.fillText(text, textX, canvas.height * (subtext ? 0.42 : 0.5));
   if (subtext) {
-    ctx.font = '500 25px sans-serif';
+    ctx.font = `500 ${options.subFontSize || 25}px sans-serif`;
     ctx.fillStyle = options.subColor || '#d0d4ba';
     ctx.fillText(subtext.toUpperCase(), textX, canvas.height * 0.73);
   }
@@ -1075,12 +1075,29 @@ export class HallWorld {
         avatar.add(head);
         for (const x of [-0.13, 0.13])
           cylinder(avatar, 0.09, 0.08, 0.62, x, 0.32, 0, palette.black, 10);
-        const label = textPanel(avatar, guest.name, '', 1.4, 0.37, 0, 2.08, 0, 0, {
-          fontSize: 140,
-        });
-        avatar.userData.label = label;
         this.scene.add(avatar);
         this.avatars.set(guest.id, avatar);
+      }
+      const role = guest.moderator ? 'Moderator' : guest.chairperson ? 'Chairperson' : '';
+      if (avatar.userData.role !== role) {
+        const previous = avatar.userData.label;
+        if (previous) {
+          avatar.remove(previous);
+          this.disposeObject(previous);
+        }
+        avatar.userData.role = role;
+        avatar.userData.label = textPanel(
+          avatar,
+          guest.name,
+          role,
+          1.4,
+          role ? 0.54 : 0.37,
+          0,
+          2.08,
+          0,
+          0,
+          { fontSize: 140, subFontSize: 64, subColor: '#f7d697' },
+        );
       }
       avatar.userData.roomId = guest.roomId;
       avatar.userData.seated = guest.seat !== null || Boolean(guest.atriumSeat);

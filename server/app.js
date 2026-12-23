@@ -42,6 +42,19 @@ export function createHallServer(config, env = process.env) {
     },
   });
   const guests = new Map();
+  const failedClaims = new Map();
+  // A null scope is the hall-wide role. Attempts survive socket reconnects.
+  const checkPin = (scope, expected, pin) => {
+    if (!expected) return 'The host needs to configure a PIN for this role.';
+    const now = Date.now();
+    const attempts = (failedClaims.get(scope) || []).filter((time) => now - time < 60_000);
+    if (attempts.length >= 5) return 'Too many attempts. Try again in a minute.';
+    if (pin !== expected) {
+      failedClaims.set(scope, [...attempts, now]);
+      return 'Incorrect PIN. Please try again.';
+    }
+    failedClaims.delete(scope);
+  };
   const requestGuest = (req) =>
     [...guests.values()].find((guest) => guest.sessionToken === req.get('X-Session-Token'));
   const getMeeting = (id) => config.meetings.find((m) => m.id === id);
@@ -49,6 +62,10 @@ export function createHallServer(config, env = process.env) {
     id: guest.id,
     name: guest.name,
     roomId: guest.roomId,
+    moderator: guest.moderator,
+    chairperson: guest.chairperson,
+    forceMuted: guest.forceMuted,
+    mutedByModerator: Boolean(guests.get(guest.mutedBy)?.moderator),
     muted: guest.muted,
     voice: guest.voice,
     seat: guest.seat,
@@ -95,6 +112,20 @@ export function createHallServer(config, env = process.env) {
     if (guest.voice && guest.roomId) io.to(guest.roomId).emit('voice:left', { id: guest.id });
     guest.voice = false;
     guest.muted = true;
+  };
+  const releaseLocks = (guest) => {
+    for (const other of guests.values()) if (other.mutedBy === guest.id) other.mutedBy = null;
+  };
+  const leaveRoom = (guest) => {
+    leaveVoice(guest);
+    if (guest.roomId) io.sockets.sockets.get(guest.id)?.leave(guest.roomId);
+    if (guest.chairperson || guest.moderator) releaseLocks(guest);
+    guest.chairperson = false;
+    guest.mutedBy = null;
+    guest.roomId = null;
+    guest.seat = null;
+    guest.atriumSeat = null;
+    guest.position = { x: 0, z: 19, yaw: 0 };
   };
 
   app.get('/api/config', (req, res) =>
@@ -184,6 +215,12 @@ export function createHallServer(config, env = process.env) {
         sessionToken,
         name,
         roomId: null,
+        moderator: false,
+        chairperson: false,
+        mutedBy: null,
+        get forceMuted() {
+          return this.mutedBy !== null;
+        },
         nearby: new Map(),
         voice: false,
         muted: true,
@@ -200,13 +237,13 @@ export function createHallServer(config, env = process.env) {
         meeting = getMeeting(data?.roomId);
       if (!guest || !meeting) return ack({ error: 'Meeting not found.' });
       if (guest.roomId === meeting.id) return ack({ ok: true });
-      if (membersOf(meeting.id).length >= meeting.capacity)
+      if (
+        !guest.moderator &&
+        membersOf(meeting.id).filter((g) => !g.moderator).length >= meeting.capacity
+      )
         return ack({ error: 'This room is full. Please try another meeting.' });
-      leaveVoice(guest);
-      if (guest.roomId) socket.leave(guest.roomId);
+      leaveRoom(guest);
       guest.roomId = meeting.id;
-      guest.seat = null;
-      guest.atriumSeat = null;
       guest.position = { x: (meeting.side === 'left' ? -1 : 1) * 7.1, z: meeting.position, yaw: 0 };
       socket.join(meeting.id);
       ack({ ok: true });
@@ -216,14 +253,106 @@ export function createHallServer(config, env = process.env) {
       ack = typeof ack === 'function' ? ack : () => {};
       const guest = guests.get(socket.id);
       if (!guest) return ack({ error: 'Enter the hall first.' });
-      leaveVoice(guest);
-      if (guest.roomId) socket.leave(guest.roomId);
-      guest.roomId = null;
-      guest.seat = null;
-      guest.atriumSeat = null;
-      guest.position = { x: 0, z: 19, yaw: 0 };
+      if (!guest.roomId) return ack({ ok: true });
+      leaveRoom(guest);
       ack({ ok: true });
       publish();
+    });
+    socket.on('moderator:claim', (data, ack) => {
+      if (typeof ack !== 'function') return;
+      const guest = guests.get(socket.id);
+      if (!guest || guest.roomId) return ack({ error: 'Claim Moderator in the hallway.' });
+      if ([...guests.values()].some((other) => other.moderator))
+        return ack({ error: 'The hall already has a moderator.' });
+      const error = checkPin(null, config.moderatorPin, data?.pin);
+      if (error) return ack({ error });
+      guest.moderator = true;
+      publish();
+      ack({ ok: true });
+    });
+    socket.on('moderator:grant', (data, ack) => {
+      if (typeof ack !== 'function') return;
+      const actor = guests.get(socket.id);
+      const target = guests.get(data?.targetId);
+      if (
+        !actor?.moderator ||
+        !actor.roomId ||
+        actor.roomId !== data?.roomId ||
+        !target ||
+        actor === target ||
+        target.roomId !== actor.roomId ||
+        target.chairperson
+      )
+        return ack({
+          error: 'Only the moderator can grant Chairperson to another person in the same room.',
+        });
+      const previous = [...guests.values()].find((g) => g.roomId === actor.roomId && g.chairperson);
+      if (previous?.id !== data.previousChairId)
+        return ack({ error: 'The chairperson has changed. Please review the room again.' });
+      if (previous) {
+        previous.chairperson = false;
+        releaseLocks(previous);
+        io.to(previous.id).emit('chair:assigned', { roomId: actor.roomId, assigned: false });
+      }
+      target.chairperson = true;
+      io.to(target.id).emit('chair:assigned', { roomId: actor.roomId, assigned: true });
+      publish();
+      ack({ ok: true });
+    });
+    socket.on('moderator:kick', (data, ack) => {
+      if (typeof ack !== 'function') return;
+      const actor = guests.get(socket.id);
+      const target = guests.get(data?.targetId);
+      if (!actor?.moderator || !target || target === actor || target.roomId !== data.roomId)
+        return ack({ error: 'Cannot remove this person. Check the hall roster.' });
+      const peer = io.sockets.sockets.get(target.id);
+      peer.emit('hall:kicked');
+      peer.disconnect(true);
+      ack({ ok: true });
+    });
+    socket.on('chair:claim', (data, ack) => {
+      if (typeof ack !== 'function') return;
+      const guest = guests.get(socket.id);
+      const meeting = getMeeting(guest?.roomId);
+      if (!meeting || data?.roomId !== meeting.id) return ack({ error: 'Enter this room first.' });
+      if (guest.moderator) return ack({ error: 'Moderators already have room controls.' });
+      if (membersOf(meeting.id).some((member) => member.chairperson))
+        return ack({ error: 'This room already has a chairperson.' });
+      const error = checkPin(meeting.id, meeting.adminPin, data.pin);
+      if (error) return ack({ error });
+      guest.chairperson = true;
+      publish();
+      ack({ ok: true });
+    });
+    socket.on('chair:moderate', (data, ack) => {
+      if (typeof ack !== 'function') return;
+      const chair = guests.get(socket.id);
+      const target = guests.get(data?.targetId);
+      if (!(chair?.chairperson || chair?.moderator) || chair.roomId !== data?.roomId)
+        return ack({ error: 'Only the chairperson or moderator here can do that.' });
+      if (!target || target === chair || target.moderator || target.roomId !== chair.roomId)
+        return ack({ error: 'Select another participant in this space.' });
+      const { action, roomId } = data;
+      if (action === 'kick') {
+        if (!roomId) return ack({ error: 'This person is already in the hallway.' });
+        leaveRoom(target);
+        io.to(target.id).emit('room:kicked', { roomId, moderator: chair.moderator });
+      } else {
+        if (!target.voice) return ack({ error: 'This person is off audio.' });
+        if (!chair.moderator && guests.get(target.mutedBy)?.moderator)
+          return ack({ error: 'Only the moderator can release this mute.' });
+        if (action === 'force-mute') {
+          target.mutedBy = chair.id;
+          target.muted = true;
+        } else if (action === 'ask-mute' || action === 'ask-unmute') {
+          if (target.muted !== (action === 'ask-unmute'))
+            return ack({ error: 'Their microphone status has changed.' });
+          if (action === 'ask-unmute') target.mutedBy = null;
+          io.to(target.id).emit('voice:request', { roomId, chairId: chair.id, action });
+        } else return ack({ error: 'Unknown chairperson action.' });
+      }
+      publish();
+      ack({ ok: true });
     });
     socket.on('seat:set', (data, ack = () => {}) => {
       ack = typeof ack === 'function' ? ack : () => {};
@@ -318,7 +447,7 @@ export function createHallServer(config, env = process.env) {
     socket.on('voice:mute', (data) => {
       const guest = guests.get(socket.id);
       if (guest?.voice) {
-        guest.muted = data?.muted !== false;
+        guest.muted = guest.forceMuted || data?.muted !== false;
         publish();
       }
     });
@@ -359,7 +488,7 @@ export function createHallServer(config, env = process.env) {
     socket.on('disconnect', () => {
       const guest = guests.get(socket.id);
       if (guest) {
-        leaveVoice(guest);
+        leaveRoom(guest);
         guests.delete(socket.id);
         publish();
       }

@@ -16,6 +16,7 @@ if [[ ${1:-} == --setup ]]; then ssh "$host" "$app/deploy/setup.sh"; fi
 ssh "$host" "set -e
   chown -R root:root $app && cd $app
   npm ci --omit=dev --no-audit --no-fund
+  node server/setup-pins.js /etc/gathering-hall.env
   systemctl restart gathering-hall
   for attempt in \$(seq 20); do
     curl -fsS http://127.0.0.1:3000/api/health 2>/dev/null && echo && exit 0

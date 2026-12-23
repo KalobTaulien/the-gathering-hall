@@ -35,6 +35,7 @@ import {
 import { HallWorld } from './world.js';
 import { RoomVoice } from './voice.js';
 import ZoomRoom from './ZoomRoom.jsx';
+import { ClaimRole, ModeratorRoster, RoleBadge, RoomControls } from './Moderation.jsx';
 import ReadingLibrary from './ReadingLibrary.jsx';
 import { AtriumMusic } from './atrium-music.js';
 import {
@@ -45,6 +46,12 @@ import {
 } from '../shared/atrium.js';
 import { POSTERS } from '../shared/posters.js';
 import { APP_LINKS } from '../shared/app-links.js';
+
+function occupancy(room) {
+  return room.memberCount > room.capacity
+    ? `${room.memberCount} here`
+    : `${room.memberCount}/${room.capacity}`;
+}
 
 function HallMark({ small = false }) {
   return (
@@ -183,6 +190,7 @@ export default function App() {
     [roomId, setRoomId] = useState(null),
     [joiningRoom, setJoiningRoom] = useState(false);
   const [seat, setSeat] = useState(null),
+    [voiceRequest, setVoiceRequest] = useState(null),
     [voiceState, setVoiceState] = useState({ status: 'idle', muted: true, error: '' });
   const [atriumSeat, setAtriumSeat] = useState(null),
     [seating, setSeating] = useState(false),
@@ -208,6 +216,20 @@ export default function App() {
     selfId = useRef(null),
     toastTimer = useRef(null);
   const room = meetings.find((m) => m.id === roomId);
+  const chair = room?.members.find((member) => member.chairperson);
+  const isChair = Boolean(chair && chair.id === selfId.current);
+  const moderator = guests.find((guest) => guest.moderator);
+  const self = guests.find((guest) => guest.id === selfId.current);
+  const isModerator = self?.moderator;
+  const forceMuted = self?.forceMuted;
+  const mutedBy = self?.mutedByModerator ? 'moderator' : 'chairperson';
+  const requester = guests.find(
+    (guest) =>
+      voiceRequest &&
+      guest.id === voiceRequest.chairId &&
+      guest.roomId === roomId &&
+      (guest.moderator || guest.chairperson),
+  );
 
   function notify(message) {
     setToast(message);
@@ -238,6 +260,7 @@ export default function App() {
       connection,
       (updates) => {
         setVoiceState((previous) => ({ ...previous, ...updates }));
+        if (updates.status === 'idle' || updates.muted !== undefined) setVoiceRequest(null);
         if (roomRef.current === null) {
           if (updates.error) notify(updates.error);
           else if (updates.status === 'connected')
@@ -292,14 +315,47 @@ export default function App() {
       setSeating(false);
       atriumSeatRef.current = null;
       setAtriumSeat(null);
-      setModal((current) => (current === 'reading' ? null : current));
+      setModal(null);
       world.current?.stand();
       setJoiningRoom(false);
     });
     connection.on('presence', (data) => {
+      voice.current.syncModeration(data.guests);
       setMeetings(data.meetings);
       setGuests(data.guests);
       world.current?.setMembers(data.guests, selfId.current);
+    });
+    connection.on('chair:assigned', ({ roomId, assigned }) => {
+      if (roomId !== roomRef.current) return;
+      setModal((current) => (current === 'chair' ? null : current));
+      notify(
+        assigned
+          ? 'The moderator made you Chairperson of this room.'
+          : 'The moderator assigned a new Chairperson.',
+      );
+    });
+    connection.on('hall:kicked', () => {
+      world.current?.closePhone();
+      handlers.current.leaveHall();
+      notify('The moderator removed you from the hall.');
+    });
+    connection.on('room:kicked', ({ roomId, moderator }) => {
+      if (roomId !== roomRef.current) return;
+      roomRef.current = null;
+      voice.current.leave();
+      setRoomId(null);
+      setSeat(null);
+      setDirectory(false);
+      setModal(null);
+      setJoiningRoom(false);
+      world.current?.closePhone();
+      world.current?.lobby();
+      notify(
+        `The ${moderator ? 'moderator' : 'chairperson'} removed you from the room. You’re back in the atrium.`,
+      );
+    });
+    connection.on('voice:request', (request) => {
+      if (request.roomId === roomRef.current && voice.current.connected) setVoiceRequest(request);
     });
     connection.on('position', (data) => world.current?.moveMember(data.id, data.position));
     return () => {
@@ -352,8 +408,21 @@ export default function App() {
   }, [config]);
 
   useEffect(() => {
-    world.current?.pause(Boolean(modal || directory || phoneOpen));
-  }, [modal, directory, phoneOpen]);
+    world.current?.pause(Boolean(modal || directory || phoneOpen || voiceRequest));
+  }, [modal, directory, phoneOpen, voiceRequest]);
+
+  useEffect(() => {
+    if (modal === 'chair' && chair && !isChair && !isModerator) {
+      setModal(null);
+      notify('This room already has a chairperson.');
+    }
+    if (modal === 'moderator' && moderator && !isModerator) {
+      setModal(null);
+      notify('The hall already has a moderator.');
+    }
+    if (voiceRequest && (!requester || voiceState.muted !== (voiceRequest.action === 'ask-unmute')))
+      setVoiceRequest(null);
+  }, [chair, isChair, moderator, isModerator, modal, requester, voiceRequest, voiceState.muted]);
 
   useEffect(() => {
     music.current?.setPlaying(musicEnabled && entered && connected && !roomId).catch((error) => {
@@ -485,6 +554,7 @@ export default function App() {
     if (room?.zoomId) return 'Zoom audio';
     if (voiceState.status === 'connecting') return 'Connecting…';
     if (!inAudio) return room ? 'Mic off' : 'Join hallway audio';
+    if (forceMuted && !room) return 'Muted by moderator';
     if (micOn) return 'Mic on';
     return room ? 'Muted' : 'Unmute';
   }
@@ -507,7 +577,15 @@ export default function App() {
       notify(error.message || 'Music could not start. Please try again.');
     });
   }
-  handlers.current = { switchRoom, takeSeat, takeTreeSeat, openReading, stand, toggleAudio };
+  handlers.current = {
+    switchRoom,
+    takeSeat,
+    takeTreeSeat,
+    openReading,
+    stand,
+    toggleAudio,
+    leaveHall,
+  };
 
   function enter(event) {
     event.preventDefault();
@@ -618,6 +696,18 @@ export default function App() {
         <div className="header-actions">
           {entered ? (
             <>
+              {(isModerator || (!room && !moderator)) && (
+                <button
+                  className={`toolbar-button moderator-button ${isModerator ? 'selected' : ''}`}
+                  disabled={!connected || joiningRoom}
+                  onClick={() => setModal('moderator')}
+                  aria-label={isModerator ? 'Moderator controls' : 'Claim Moderator'}
+                >
+                  <ShieldCheck size={17} />
+                  {isModerator ? 'Moderator' : 'Claim Moderator'}
+                  {isModerator && <span>{guests.length}</span>}
+                </button>
+              )}
               <button
                 className={`toolbar-button ${directory ? 'selected' : ''}`}
                 onClick={() => setDirectory((value) => !value)}
@@ -860,7 +950,7 @@ export default function App() {
                 </button>
                 <span className="member-count">
                   <Users size={14} />
-                  {room.memberCount}/{room.capacity}
+                  {occupancy(room)}
                 </span>
               </div>
               <h2>{room.zoomId ? 'Your meeting, right here.' : 'There’s room for your voice.'}</h2>
@@ -868,7 +958,9 @@ export default function App() {
                 {room.zoomId
                   ? 'The screen in this room connects to Zoom.'
                   : voiceState.status === 'connected'
-                    ? 'You’re connected. Listen, or unmute when you’re ready.'
+                    ? forceMuted
+                      ? `The ${mutedBy} muted your microphone.`
+                      : 'You’re connected. Listen, or unmute when you’re ready.'
                     : 'Join the room’s audio when you’re ready. You can simply listen, too.'}
               </p>
               <div className="member-list" aria-label="People in this room">
@@ -881,6 +973,7 @@ export default function App() {
                       {member.name}
                       {member.id === selfId.current && <small> (you)</small>}
                     </span>
+                    <RoleBadge member={member} />
                     {member.voice ? (
                       member.muted ? (
                         <MicOff size={13} />
@@ -893,6 +986,17 @@ export default function App() {
                   </div>
                 ))}
               </div>
+              {(!chair || isChair || isModerator) && (
+                <button
+                  className="chair-button"
+                  disabled={!connected || joiningRoom}
+                  onClick={() => setModal('chair')}
+                >
+                  <ShieldCheck size={15} />
+                  {isChair || isModerator ? 'Chairperson controls' : 'Claim Chairperson'}
+                  <ChevronRight size={14} />
+                </button>
+              )}
               {joiningRoom ? (
                 <button className="primary-button" disabled>
                   <LoaderCircle className="spin" size={17} />
@@ -930,10 +1034,15 @@ export default function App() {
                 <div className="audio-buttons">
                   <button
                     className={`primary-button ${!voiceState.muted ? 'live-mic' : ''}`}
+                    disabled={forceMuted}
                     onClick={() => voice.current.toggleMute()}
                   >
                     {voiceState.muted ? <MicOff size={17} /> : <Mic size={17} />}
-                    {voiceState.muted ? 'Unmute microphone' : 'Microphone on'}
+                    {forceMuted
+                      ? `Muted by ${mutedBy}`
+                      : voiceState.muted
+                        ? 'Unmute microphone'
+                        : 'Microphone on'}
                   </button>
                   <button
                     className="icon-button outline"
@@ -1011,7 +1120,7 @@ export default function App() {
                       </span>
                       <span className="meeting-occupancy">
                         <Users size={12} />
-                        {meeting.memberCount}/{meeting.capacity}
+                        {occupancy(meeting)}
                       </span>
                     </div>
                     <h3>{meeting.name}</h3>
@@ -1031,7 +1140,10 @@ export default function App() {
                         onClick={() => visit(meeting, true)}
                         disabled={
                           !connected ||
-                          (meeting.memberCount >= meeting.capacity && roomId !== meeting.id)
+                          (!isModerator &&
+                            meeting.members.filter((guest) => !guest.moderator).length >=
+                              meeting.capacity &&
+                            roomId !== meeting.id)
                         }
                       >
                         Enter room
@@ -1094,7 +1206,12 @@ export default function App() {
               <button
                 className={micOn ? 'speaking' : ''}
                 onClick={toggleAudio}
-                disabled={joiningRoom || !connected || voiceState.status === 'connecting'}
+                disabled={
+                  joiningRoom ||
+                  !connected ||
+                  voiceState.status === 'connecting' ||
+                  (forceMuted && inAudio)
+                }
                 title={
                   !room && !inAudio
                     ? 'Listen to nearby people. Your mic starts off (M)'
@@ -1326,6 +1443,65 @@ export default function App() {
           onSwitch={setPosterId}
           onClose={() => setModal(null)}
         />
+      )}
+      {modal === 'moderator' && (!moderator || isModerator) && (
+        <Modal
+          title={isModerator ? 'Everyone in the hall' : 'Claim Moderator'}
+          eyebrow={isModerator ? `Moderator · ${guests.length} online` : config.hallName}
+          onClose={() => setModal(null)}
+        >
+          {isModerator ? (
+            <ModeratorRoster
+              guests={guests}
+              meetings={meetings}
+              roomId={roomId}
+              socket={socket.current}
+              onVisit={(space) => {
+                setModal(null);
+                setDirectory(false);
+                if (space.id) visit(space, true);
+                else leaveRoom();
+              }}
+            />
+          ) : (
+            <ClaimRole socket={socket.current} />
+          )}
+        </Modal>
+      )}
+      {modal === 'chair' && room && (!chair || isChair || isModerator) && (
+        <Modal
+          title={isChair || isModerator ? 'Chairperson controls' : 'Claim Chairperson'}
+          eyebrow={room.name}
+          onClose={() => setModal(null)}
+        >
+          {isChair || isModerator ? (
+            <RoomControls room={room} moderator={isModerator} socket={socket.current} />
+          ) : (
+            <ClaimRole room={room} socket={socket.current} />
+          )}
+        </Modal>
+      )}
+      {voiceRequest && requester && inAudio && (
+        <Modal
+          title={voiceState.muted ? 'Would you like to unmute?' : 'Would you mute your microphone?'}
+          eyebrow={`Request from ${requester.name} · ${requester.moderator ? 'Moderator' : 'Chairperson'}`}
+          onClose={() => setVoiceRequest(null)}
+        >
+          <div className="leave-content">
+            <button
+              className="primary-button"
+              onClick={() => {
+                voice.current.toggleMute(voiceRequest.action === 'ask-mute');
+                setVoiceRequest(null);
+              }}
+            >
+              {voiceState.muted ? 'Unmute' : 'Mute'}
+            </button>
+            <button className="text-button" onClick={() => setVoiceRequest(null)}>
+              Decline
+            </button>
+          </div>
+        </Modal>
       )}
       {modal === 'meeting-info' && room && (
         <Modal title={room.name} eyebrow="ABOUT THIS MEETING" onClose={() => setModal(null)}>

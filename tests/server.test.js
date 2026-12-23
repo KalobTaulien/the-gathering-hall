@@ -274,3 +274,258 @@ test('several public origins may connect and TURN credentials expire', async (t)
     createHmac('sha1', 'shared-secret').update(turn.username).digest('base64'),
   );
 });
+
+const roomId = 'a-new-day';
+const pin = '012345';
+const chairConfig = () =>
+  loadConfig({ ADMIN_PIN_A_NEW_DAY: pin, ADMIN_PIN_SERENITY_CIRCLE: '654321' });
+const claim = (guest, code = pin) => send(guest, 'chair:claim', { roomId, pin: code });
+const moderate = (chair, target, action) =>
+  send(chair, 'chair:moderate', { roomId, targetId: target.id, action });
+
+test('room PINs stay private, preserve zeroes and limit guesses across connections', async (t) => {
+  for (const invalid of ['12345', '1234567', '12345x', 123456]) {
+    assert.throws(() => loadConfig({ ADMIN_PIN_A_NEW_DAY: invalid }), /six digits/);
+  }
+  const { guest, url } = await testHall(t, chairConfig());
+  const alice = await guest('Alice');
+  const bob = await guest('Bob');
+  assert.ok((await claim(alice)).error);
+  const presence = once(alice.socket, 'presence');
+  await send(alice, 'room:join', { roomId });
+  for (const output of [
+    JSON.stringify((await presence)[0]),
+    await (await fetch(url + '/api/config')).text(),
+  ]) {
+    assert.doesNotMatch(output, /adminPin|ADMIN_PIN|012345|654321/);
+  }
+  for (const code of ['654321', 12345, null, '', '000000'])
+    assert.match((await claim(alice, code)).error, /Incorrect/);
+  alice.socket.disconnect();
+  await send(bob, 'room:join', { roomId });
+  assert.match((await claim(bob)).error, /Too many/);
+});
+
+test(
+  'only the current chair can moderate other members of the same room',
+  { timeout: 8000 },
+  async (t) => {
+    const { guest, server } = await testHall(t, chairConfig());
+    const alice = await guest('Alice');
+    const bob = await guest('Bob');
+    const other = await guest('Bob');
+    await send(alice, 'room:join', { roomId });
+    await send(bob, 'room:join', { roomId });
+    await send(other, 'room:join', { roomId: 'serenity-circle' });
+    // Wait until Bob has received the earlier room updates.
+    await send(bob, 'room:join', { roomId });
+    const claimed = once(bob.socket, 'presence');
+    assert.ok((await claim(alice)).ok);
+    assert.equal((await claimed)[0].guests.find((g) => g.id === alice.id).chairperson, true);
+    assert.ok((await claim(bob)).error);
+    assert.ok((await moderate(bob, alice, 'kick')).error);
+    assert.ok((await moderate(alice, other, 'kick')).error);
+    assert.ok((await moderate(alice, alice, 'kick')).error);
+    assert.ok((await moderate(alice, bob, 'force-mute')).error);
+    await send(bob, 'voice:join', { roomId });
+    await send(bob, 'seat:set', { seat: 1 });
+    const target = server.guests.get(bob.id);
+    bob.socket.emit('voice:mute', { muted: false });
+    await send(bob, 'room:join', { roomId });
+    const requested = once(bob.socket, 'voice:request');
+    assert.ok((await moderate(alice, bob, 'ask-mute')).ok);
+    assert.equal((await requested)[0].action, 'ask-mute');
+    assert.equal(target.muted, false);
+    assert.ok((await moderate(alice, bob, 'force-mute')).ok);
+    assert.equal(target.muted, true);
+    assert.equal(target.forceMuted, true);
+    bob.socket.emit('voice:leave');
+    await send(bob, 'voice:join', { roomId });
+    bob.socket.emit('voice:mute', { muted: false });
+    await send(bob, 'room:join', { roomId });
+    assert.equal(target.muted, true);
+    assert.ok((await moderate(alice, bob, 'unmute')).error);
+    const unmute = once(bob.socket, 'voice:request');
+    assert.ok((await moderate(alice, bob, 'ask-unmute')).ok);
+    assert.deepEqual((await unmute)[0], { roomId, chairId: alice.id, action: 'ask-unmute' });
+    assert.equal(target.muted, true);
+    assert.equal(target.forceMuted, false);
+    const kicked = once(bob.socket, 'room:kicked');
+    const left = once(alice.socket, 'voice:left');
+    assert.ok((await moderate(alice, bob, 'kick')).ok);
+    assert.equal((await kicked)[0].roomId, roomId);
+    assert.equal((await left)[0].id, bob.id);
+    assert.equal(target.roomId, null);
+    assert.equal(target.seat, null);
+    assert.equal(target.voice, false);
+    assert.ok((await moderate(alice, bob, 'kick')).error);
+    await send(bob, 'room:join', { roomId });
+    await send(alice, 'room:join', { roomId: 'serenity-circle' });
+    assert.ok((await moderate(alice, bob, 'kick')).error);
+    assert.ok((await claim(bob)).ok);
+    assert.ok((await send(alice, 'chair:claim', { roomId: 'serenity-circle', pin: '654321' })).ok);
+  },
+);
+
+test('leaving or disconnecting releases the role and mute lock without opening a mic', async (t) => {
+  const { guest, server } = await testHall(t, chairConfig());
+  const alice = await guest('Alice');
+  const bob = await guest('Bob');
+  await send(alice, 'room:join', { roomId });
+  await send(bob, 'room:join', { roomId });
+  await send(bob, 'voice:join', { roomId });
+  await claim(alice);
+  await moderate(alice, bob, 'force-mute');
+  await send(alice, 'room:leave');
+  assert.equal(server.guests.get(bob.id).forceMuted, false);
+  assert.equal(server.guests.get(bob.id).muted, true);
+  await send(alice, 'room:join', { roomId });
+  assert.ok((await claim(alice)).ok);
+  await moderate(alice, bob, 'force-mute');
+  const gone = once(server.io.sockets.sockets.get(alice.id), 'disconnect');
+  alice.socket.disconnect();
+  await gone;
+  assert.equal(server.guests.get(bob.id).forceMuted, false);
+  assert.ok((await claim(bob)).ok);
+});
+
+const moderatorPin = '081724';
+const moderatorConfig = () => loadConfig({ MODERATOR_PIN: moderatorPin, ADMIN_PIN_A_NEW_DAY: pin });
+const claimModerator = (guest, code = moderatorPin) =>
+  send(guest, 'moderator:claim', { pin: code });
+const grantChair = (actor, target, previous) =>
+  send(actor, 'moderator:grant', { roomId, targetId: target.id, previousChairId: previous?.id });
+const removeGuest = (actor, target, space) =>
+  send(actor, 'moderator:kick', { targetId: target.id, roomId: space });
+
+test('a separate, private moderator PIN grants a single hallway claim until disconnect', async (t) => {
+  assert.throws(() => loadConfig({ MODERATOR_PIN: '1234' }), /six digits/);
+  assert.throws(() => loadConfig({ MODERATOR_PIN: pin, ADMIN_PIN_A_NEW_DAY: pin }), /different/);
+  const { guest, server, url } = await testHall(t, moderatorConfig());
+  const first = await guest('Alex');
+  const second = await guest('Taylor');
+  await send(first, 'room:join', { roomId });
+  assert.match((await claimModerator(first)).error, /hallway/);
+  await send(first, 'room:leave');
+  assert.match((await claimModerator(first, pin)).error, /Incorrect/);
+  const presence = once(first.socket, 'presence');
+  assert.ok((await claimModerator(first)).ok);
+  const update = (await presence)[0];
+  const config = await fetch(url + '/api/config').then((res) => res.json());
+  assert.doesNotMatch(JSON.stringify([config, update]), /081724|moderatorPin|MODERATOR_PIN/);
+  assert.equal(update.guests.filter((g) => g.moderator).length, 1);
+  await send(first, 'room:join', { roomId });
+  assert.ok((await claim(first)).error);
+  assert.match((await claimModerator(second)).error, /already/);
+  const disconnected = once(server.io.sockets.sockets.get(first.id), 'disconnect');
+  first.socket.disconnect();
+  await disconnected;
+  assert.ok((await claimModerator(second)).ok);
+});
+
+test('moderator lockout is shared across guests and separate from room claims', async (t) => {
+  const { guest } = await testHall(t, moderatorConfig());
+  const first = await guest('One'),
+    second = await guest('Two');
+  for (let i = 0; i < 5; i++)
+    assert.match((await claimModerator(first, '111111')).error, /Incorrect/);
+  assert.match((await claimModerator(second)).error, /Too many/);
+  await send(second, 'room:join', { roomId });
+  assert.ok((await claim(second)).ok);
+});
+
+test(
+  'moderator can enter full rooms, grant or transfer a chair locally, and retain rights across spaces',
+  { timeout: 8000 },
+  async (t) => {
+    const config = moderatorConfig();
+    config.meetings[0].capacity = 2;
+    const { guest, server } = await testHall(t, config);
+    const mod = await guest('Mod'),
+      alice = await guest('Alice'),
+      bob = await guest('Bob'),
+      outsider = await guest('Other');
+    const state = (user) => server.guests.get(user.id);
+    assert.ok((await claimModerator(mod)).ok);
+    await send(alice, 'room:join', { roomId });
+    await send(bob, 'room:join', { roomId });
+    assert.ok((await send(outsider, 'room:join', { roomId })).error);
+    assert.ok((await grantChair(mod, alice)).error);
+    assert.ok((await moderate(mod, bob, 'kick')).error);
+    assert.ok((await send(mod, 'room:join', { roomId })).ok);
+    assert.ok((await grantChair(mod, mod)).error);
+    assert.ok((await grantChair(mod, outsider)).error);
+    assert.ok((await grantChair(mod, alice)).ok);
+    assert.ok(state(alice).chairperson);
+    assert.ok(!state(mod).chairperson && state(mod).moderator);
+    assert.ok((await grantChair(alice, bob, alice)).error);
+    assert.ok((await moderate(alice, mod, 'kick')).error);
+    assert.ok((await removeGuest(alice, mod, roomId)).error);
+    assert.ok((await removeGuest(mod, mod, roomId)).error);
+    await send(alice, 'voice:join', { roomId });
+    await send(bob, 'voice:join', { roomId });
+    assert.ok((await moderate(mod, alice, 'force-mute')).ok);
+    assert.ok((await moderate(alice, bob, 'force-mute')).ok);
+    assert.ok((await grantChair(mod, bob)).error);
+    assert.ok((await grantChair(mod, bob, alice)).ok);
+    assert.equal(state(alice).chairperson, false);
+    assert.equal(state(bob).chairperson, true);
+    assert.equal(state(bob).forceMuted, false);
+    assert.equal(state(alice).forceMuted, true);
+    assert.ok((await moderate(alice, bob, 'kick')).error);
+    assert.ok((await moderate(bob, alice, 'ask-unmute')).error);
+    await send(mod, 'room:join', { roomId: 'the-coffee-room' });
+    assert.equal(state(alice).forceMuted, false);
+    assert.equal(state(alice).muted, true);
+    assert.equal(state(bob).chairperson, true);
+    assert.ok((await grantChair(mod, alice, bob)).error);
+    assert.ok((await moderate(mod, bob, 'kick')).error);
+    await send(mod, 'room:join', { roomId });
+    assert.equal(state(bob).chairperson, true);
+    assert.ok((await moderate(mod, alice, 'kick')).ok);
+    assert.equal(state(alice).roomId, null);
+    await send(mod, 'room:leave');
+    assert.equal(state(mod).moderator, true);
+    assert.ok((await removeGuest(mod, bob, null)).error);
+    const kicked = once(bob.socket, 'hall:kicked');
+    assert.ok((await removeGuest(mod, bob, roomId)).ok);
+    await kicked;
+    assert.equal(state(bob), undefined);
+    await send(alice, 'room:join', { roomId });
+    assert.ok((await claim(alice)).ok);
+  },
+);
+
+test(
+  'hallway microphone requests and locks require a present moderator, with no remote unmute',
+  { timeout: 8000 },
+  async (t) => {
+    const { guest, server } = await testHall(t, moderatorConfig());
+    const mod = await guest('Taylor'),
+      listener = await guest('Sam');
+    const hallway = (action) =>
+      send(mod, 'chair:moderate', { roomId: null, targetId: listener.id, action });
+    const target = server.guests.get(listener.id);
+    await send(listener, 'voice:join', { roomId: null });
+    assert.ok((await hallway('force-mute')).error);
+    await claimModerator(mod);
+    assert.ok((await hallway('ask-unmute')).ok);
+    assert.equal(target.muted, true);
+    listener.socket.emit('voice:mute', { muted: false });
+    await send(listener, 'room:leave');
+    assert.equal(target.muted, false);
+    const request = once(listener.socket, 'voice:request');
+    assert.ok((await hallway('ask-mute')).ok);
+    assert.equal((await request)[0].chairId, mod.id);
+    assert.ok((await hallway('force-mute')).ok);
+    await send(listener, 'room:leave');
+    listener.socket.emit('voice:mute', { muted: false });
+    await send(listener, 'room:leave');
+    assert.equal(target.muted, true);
+    assert.equal(target.forceMuted, true);
+    await send(mod, 'room:join', { roomId });
+    assert.equal(target.forceMuted, false);
+    assert.equal(target.muted, true);
+    assert.ok((await hallway('ask-unmute')).error);
+  },
+);

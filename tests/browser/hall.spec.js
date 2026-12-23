@@ -351,3 +351,134 @@ test('mobile entry and accessible room navigation', async ({ browser }) => {
   );
   await context.close();
 });
+
+test('chairperson claims a room, manages microphones and returns a guest to the atrium', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const context = await audioTestContext(browser);
+  const host = await context.newPage();
+  const guest = await context.newPage();
+  const button = (page, name) => page.getByRole('button', { name, exact: true });
+  const micEnabled = () =>
+    guest.evaluate(() => window.__testStreams[0].getAudioTracks()[0].enabled);
+  await enter(host, 'Morgan');
+  await visit(host, 'A New Day');
+  await button(host, 'I’d just like to listen').click();
+  await expect(button(host, 'Unmute microphone')).toBeVisible();
+  await guest.bringToFront();
+  await enter(guest, 'Sam');
+  await visit(guest, 'A New Day');
+  await button(guest, 'Take a seat').click();
+  await expect(button(guest, 'Stand up')).toBeVisible();
+  await button(guest, 'Join room audio').click();
+  await button(guest, 'Unmute microphone').click();
+  await expect.poll(micEnabled).toBe(true);
+  await host.bringToFront();
+  await button(host, 'Claim Chairperson').click();
+  const dialog = host.getByRole('dialog');
+  const pin = dialog.getByLabel(/six-digit PIN/);
+  await pin.fill('111111');
+  await button(dialog, 'Claim Chairperson').click();
+  await expect(dialog.getByRole('alert')).toContainText('Incorrect PIN');
+  await pin.fill('012345');
+  await button(dialog, 'Claim Chairperson').click();
+  await expect(guest.locator('.member-row').filter({ hasText: 'Morgan' })).toContainText(
+    'Chairperson',
+  );
+  await expect(button(guest, 'Claim Chairperson')).toHaveCount(0);
+  await dialog.getByRole('button', { name: /Sam/ }).click();
+  await host.screenshot({ path: 'test-results/chairperson.png' });
+  await button(dialog, 'Ask to mute').click();
+  await button(guest, 'Decline').click();
+  expect(await micEnabled()).toBe(true);
+  await button(dialog, 'Force mute').click();
+  await expect(button(guest, 'Muted by chairperson')).toBeDisabled();
+  await guest.keyboard.press('m');
+  expect(await micEnabled()).toBe(false);
+  await expect.poll(() => host.locator('audio').evaluate((audio) => audio.muted)).toBe(true);
+  await button(dialog, 'Ask to unmute').click();
+  await expect(button(guest, 'Decline')).toBeVisible();
+  expect(await micEnabled()).toBe(false);
+  await button(guest, 'Unmute').click();
+  await expect.poll(micEnabled).toBe(true);
+  await expect.poll(() => host.locator('audio').evaluate((audio) => audio.muted)).toBe(false);
+  await button(dialog, 'Ask to mute').click();
+  await button(guest, 'Mute').click();
+  await expect.poll(micEnabled).toBe(false);
+  await button(dialog, 'Kick out').click();
+  await button(dialog, 'Confirm kick').click();
+  await expect(guest.getByRole('heading', { name: 'Make yourself at home, Sam.' })).toBeVisible();
+  expect(await guest.evaluate(() => window.__testStreams[0].getAudioTracks()[0].readyState)).toBe(
+    'ended',
+  );
+  await expect(host.locator('audio')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /Sam/ })).toHaveCount(0);
+  await button(host, 'Close dialog').click();
+  await button(host, 'Back to atrium').click();
+  await visit(guest, 'A New Day');
+  await expect(button(guest, 'Claim Chairperson')).toBeVisible();
+  await context.close();
+});
+
+test('hall moderator follows the live roster, grants Chairperson and keeps controls across rooms', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const context = await audioTestContext(browser);
+  const host = await context.newPage();
+  const guest = await context.newPage();
+  const button = (page, name) => page.getByRole('button', { name, exact: true });
+  const dialog = host.getByRole('dialog');
+  const selectSam = () => dialog.getByRole('button', { name: /Sam/ }).click();
+  await enter(host, 'Taylor');
+  await guest.bringToFront();
+  await enter(guest, 'Sam');
+  await expect(button(guest, 'Claim Moderator')).toBeVisible();
+  await host.bringToFront();
+  await button(host, 'Claim Moderator').click();
+  await dialog.getByLabel(/six-digit PIN/).fill('081724');
+  await button(dialog, 'Claim Moderator').click();
+  await expect(dialog.getByText('Everyone in the hall')).toBeVisible();
+  await expect(dialog.getByRole('region')).toHaveCount(7);
+  await guest.bringToFront();
+  await expect(button(guest, 'Claim Moderator')).toHaveCount(0);
+  await button(guest, 'Join hallway audio').click();
+  await guest.getByRole('button', { name: /^Unmute/ }).click();
+  await expect(guest.getByRole('button', { name: /Mic on/ })).toBeVisible();
+  await host.bringToFront();
+  await selectSam();
+  await button(dialog, 'Force mute').click();
+  await expect(guest.getByRole('button', { name: /Muted by moderator/ })).toBeDisabled();
+  expect(await guest.evaluate(() => window.__testStreams[0].getAudioTracks()[0].enabled)).toBe(
+    false,
+  );
+  await button(dialog, 'Ask to unmute').click();
+  await expect(guest.getByRole('dialog')).toContainText('Taylor · Moderator');
+  await button(guest, 'Decline').click();
+  await visit(guest, 'A New Day');
+  await expect(dialog.getByRole('region', { name: 'A New Day' })).toContainText('Sam');
+  await selectSam();
+  await expect(button(dialog, 'Grant Chairperson')).toHaveCount(0);
+  await button(dialog, 'Go to A New Day').click();
+  await button(host, 'Chairperson controls').click();
+  await selectSam();
+  await button(dialog, 'Grant Chairperson').click();
+  await expect(button(guest, 'Chairperson controls')).toBeVisible();
+  await expect(guest.locator('.member-row').filter({ hasText: 'Taylor' })).toContainText(
+    'Moderator',
+  );
+  await button(host, 'Close dialog').click();
+  await button(host, 'Moderator controls').click();
+  await host.screenshot({ path: 'test-results/moderator.png' });
+  await button(dialog, 'Go to The Coffee Room').click();
+  await expect(button(host, 'Chairperson controls')).toBeVisible();
+  await button(host, 'Moderator controls').click();
+  await expect(dialog.getByRole('region', { name: 'A New Day' })).toContainText('Chairperson');
+  await selectSam();
+  await button(dialog, 'Remove from hall').click();
+  await button(dialog, 'Confirm removal').click();
+  await expect(button(guest, 'Enter the hall')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Sam/ })).toHaveCount(0);
+  await context.close();
+});

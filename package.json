@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node server/setup-pins.js",
     "dev": "node server/index.js",
     "build": "vite build",
+    "prestart": "node server/setup-pins.js",
     "start": "NODE_ENV=production node server/index.js",
     "test": "node --test tests/*.test.js",
     "test:e2e": "playwright test",
