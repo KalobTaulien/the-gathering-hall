@@ -5,6 +5,7 @@ import { Server } from 'socket.io';
 import { rateLimit } from 'express-rate-limit';
 import { SignJWT } from 'jose';
 import { publicMeeting } from './config.js';
+import { canWalkExtension } from '../shared/shop.js';
 import { roomAt, roomCenter, chairPosition } from '../shared/layout.js';
 import { SHIRT_COLORS } from '../shared/avatar.js';
 import { atriumSeatPosition, hallwayGain } from '../shared/atrium.js';
@@ -417,7 +418,8 @@ export function createHallServer(config, env = process.env) {
         return;
       if (!position || !['x', 'z', 'yaw'].every((k) => Number.isFinite(position[k]))) return;
       const { x, z, yaw } = position;
-      if (Math.abs(x) > 17 || z < -20 || z > 22 || Math.abs(yaw) > 1000) return;
+      if (Math.abs(x) > 17 || z < -20 || Math.abs(yaw) > 1000) return;
+      if (z > 22 && !canWalkExtension(x, z, 0, true, true)) return;
       const located = roomAt(config.meetings, x, z);
       if (located?.id !== (guest.roomId || undefined)) return;
       const moved = x !== guest.position.x || z !== guest.position.z;

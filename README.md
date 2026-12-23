@@ -41,6 +41,16 @@ npm start
 
 On touch devices, drag the scene to look and use the onscreen arrows to walk. The directory offers both **Go to door** and **Enter room** shortcuts. If WebGL is unavailable, the directory and audio remain usable.
 
+## C.A. Shop
+
+Turn around at spawn or choose **C.A. Shop** in the Atrium. Open the door with **E** and walk straight upstairs. The flight on the right goes down one floor to a locked door. The shop and stairs share the Atrium’s proximity audio, including changes in elevation.
+
+Follow the centre aisle to the shopkeeper, or use **Shop guide** to visit a department, the counter or the exit. Click a nearby piece or aim at it and press **E** for **Pickup**. The piece spins in front of you. Drag to turn it by hand, choose **Spin** to resume, or use **Put down**, **E** or **Esc** to return it. Other visitors can still inspect the same piece.
+
+[config/shop.json](config/shop.json) has one array each for `keytags`, `medallions`, `pamphlets`, `books` and `misc`. Each department holds 30 products across three shelves. Its island repeats the first three entries. An empty department displays temporary samples. Adding its first entry replaces that department’s samples.
+
+Each entry takes a `name`, a `description`, a `model` path such as `/models/shop/book.glb` under `public/`, and an optional HTTPS `shopifyUrl`. The link appears only during Pickup and opens in a new tab. Author models upright facing +Z. The hall centres and scales them to fit. Rebuild the client after changing the catalogue.
+
 ## Reading beneath the trees
 
 Both atrium trees have wooden circular benches with four reservable places each. Approach a bench and press **E** to sit, then **E** again or **Sit & read** to open the library. The **Read under the trees** shortcut takes you to the nearest unoccupied place. Closing the library keeps you seated. W, the touch movement controls, or **Stand up** returns you to walking. Entering a meeting or disconnecting also releases the reservation. Other guests can see you sitting; your reading selection is not broadcast or persisted.
@@ -85,6 +95,7 @@ blender --background --python blender/make_logo.py -- public/ca-logo.png public/
 blender --background --python blender/make_roof.py -- public/models blender/roof.blend
 blender --background --python blender/make_lights.py -- public/models/hall-pendant.glb blender/lights.blend
 blender --background --python blender/make_phone.py -- public/models blender/phone.blend
+blender --background --python blender/make_shop.py -- public/models blender/shop.blend
 ```
 
 The signs, reception, poster and room scripts share helpers in [blender/common.py](blender/common.py). (The `bpy` pip module works too: `python -m venv .venv && .venv/bin/pip install bpy`, then run the script with that interpreter.)

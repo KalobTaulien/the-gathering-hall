@@ -26,6 +26,7 @@ import {
   Navigation,
   Smartphone,
   ShieldCheck,
+  Store,
   Users,
   Video,
   Volume2,
@@ -46,6 +47,8 @@ import {
 } from '../shared/atrium.js';
 import { POSTERS } from '../shared/posters.js';
 import { APP_LINKS } from '../shared/app-links.js';
+import { areaAt, FLIGHT_START } from '../shared/shop.js';
+import { ItemView, ShopGuide } from './Shop.jsx';
 
 function occupancy(room) {
   return room.memberCount > room.capacity
@@ -184,6 +187,7 @@ export default function App() {
     [hint, setHint] = useState(''),
     [posterId, setPosterId] = useState('steps'),
     [phoneOpen, setPhoneOpen] = useState(false),
+    [pickup, setPickup] = useState(null),
     [toast, setToast] = useState('');
   const [meetings, setMeetings] = useState([]),
     [guests, setGuests] = useState([]),
@@ -216,6 +220,19 @@ export default function App() {
     selfId = useRef(null),
     toastTimer = useRef(null);
   const room = meetings.find((m) => m.id === roomId);
+  const area = room ? 'atrium' : areaAt(position);
+  const inShop = area === 'shop';
+  const inExtension = area !== 'atrium';
+  const facingStairs =
+    !room && position.z >= 17 && Math.abs(position.x) < 2.5 && Math.cos(position.yaw) < -0.74;
+  const level =
+    inShop || area === 'upper'
+      ? 'UPPER FLOOR'
+      : area === 'lower'
+        ? 'LOWER FLOOR'
+        : area === 'stairs'
+          ? 'STAIRWELL'
+          : 'GROUND FLOOR';
   const chair = room?.members.find((member) => member.chairperson);
   const isChair = Boolean(chair && chair.id === selfId.current);
   const moderator = guests.find((guest) => guest.moderator);
@@ -310,6 +327,7 @@ export default function App() {
     connection.on('disconnect', () => {
       setConnected(false);
       voice.current?.leave();
+      world.current?.clearPickup();
       seatRequest.current++;
       seatPending.current = false;
       setSeating(false);
@@ -382,6 +400,7 @@ export default function App() {
           if (roomRef.current === meeting.id) setModal('zoom');
         },
         onPhoneView: setPhoneOpen,
+        onPickup: setPickup,
         onPoster: (meeting, id) => {
           if (roomRef.current !== meeting.id) return;
           setPosterId(id);
@@ -408,8 +427,8 @@ export default function App() {
   }, [config]);
 
   useEffect(() => {
-    world.current?.pause(Boolean(modal || directory || phoneOpen || voiceRequest));
-  }, [modal, directory, phoneOpen, voiceRequest]);
+    world.current?.pause(Boolean(modal || directory || phoneOpen || voiceRequest || pickup));
+  }, [modal, directory, phoneOpen, voiceRequest, pickup]);
 
   useEffect(() => {
     if (modal === 'chair' && chair && !isChair && !isModerator) {
@@ -685,9 +704,9 @@ export default function App() {
           {entered ? (
             <span className="location-chip">
               <MapPin size={14} />
-              {room ? room.name : 'The Atrium'}
+              {room ? room.name : inShop ? 'C.A. Shop' : inExtension ? 'Shop stairs' : 'The Atrium'}
               <span className="chip-divider" />
-              GROUND FLOOR
+              {level}
             </span>
           ) : (
             <span className="welcome-topline">A little connection. A little hope.</span>
@@ -821,51 +840,99 @@ export default function App() {
 
       {entered && (
         <>
-          <div className="hall-location">
-            <span className="eyebrow">
-              {room
-                ? `ROOM ${String(meetings.indexOf(room) + 1).padStart(2, '0')}`
-                : 'WELCOME TO THE ATRIUM'}
-            </span>
-            <h1>{room ? room.name : `Make yourself at home, ${nameRef.current}.`}</h1>
-            <p>{room ? room.subtitle : 'Every door is a chance to connect.'}</p>
-          </div>
-          {!directory && (
-            <button className="directory-shortcut" onClick={() => setDirectory(true)}>
-              <List size={18} />
-              <span>
-                Find your meeting<small>{meetings.length} welcoming spaces</small>
-              </span>
-              <ChevronRight size={18} />
-            </button>
-          )}
-          {!room && !directory && !atriumSeat && (
-            <button
-              className="directory-shortcut reading-shortcut"
-              onClick={readUnderTree}
-              disabled={!connected || seating}
-            >
-              {seating ? <LoaderCircle className="spin" size={18} /> : <BookOpen size={18} />}
-              <span>
-                Read under the trees<small>A quiet corner. A good book.</small>
-              </span>
-              <ChevronRight size={18} />
-            </button>
-          )}
-          <div className="right-hud">
-            <MiniMap meetings={meetings} position={position} roomId={roomId} />
-            {!room && (
-              <div className="quiet-note">
-                <Leaf size={16} />
-                <span>
-                  Take your time.
-                  <br />
-                  There’s no rush here.
-                </span>
+          {inExtension && !directory && (
+            <section className="shop-location" aria-label="Shop navigation">
+              <div>
+                <span className="eyebrow">{level}</span>
+                <h1>{inShop ? 'C.A. Shop' : area === 'lower' ? 'Lower level' : 'Shop stairs'}</h1>
               </div>
-            )}
-          </div>
-          <div className={`crosshair ${locked ? 'visible' : ''}`} />
+              {area === 'stairs' && position.z < FLIGHT_START && (
+                <>
+                  <button onClick={() => world.current.goToShopSpot('upper')}>↑ Shop stairs</button>
+                  <button onClick={() => world.current.goToShopSpot('lower')}>
+                    ↓ Lower stairs
+                  </button>
+                </>
+              )}
+              {inShop ? (
+                <button onClick={() => setModal('shop')}>
+                  <Store size={16} />
+                  Shop guide
+                  <ChevronRight size={15} />
+                </button>
+              ) : (
+                <button onClick={() => world.current.lobby()}>
+                  <ArrowLeft size={15} />
+                  Back to atrium
+                </button>
+              )}
+            </section>
+          )}
+          {!inExtension && !facingStairs && (
+            <>
+              <div className="hall-location">
+                <span className="eyebrow">
+                  {room
+                    ? `ROOM ${String(meetings.indexOf(room) + 1).padStart(2, '0')}`
+                    : 'WELCOME TO THE ATRIUM'}
+                </span>
+                <h1>{room ? room.name : `Make yourself at home, ${nameRef.current}.`}</h1>
+                <p>{room ? room.subtitle : 'Every door is a chance to connect.'}</p>
+              </div>
+              {!directory && (
+                <button className="directory-shortcut" onClick={() => setDirectory(true)}>
+                  <List size={18} />
+                  <span>
+                    Find your meeting<small>{meetings.length} welcoming spaces</small>
+                  </span>
+                  <ChevronRight size={18} />
+                </button>
+              )}
+              {!room && !directory && !atriumSeat && (
+                <>
+                  <button
+                    className="directory-shortcut reading-shortcut"
+                    onClick={readUnderTree}
+                    disabled={!connected || seating}
+                  >
+                    {seating ? <LoaderCircle className="spin" size={18} /> : <BookOpen size={18} />}
+                    <span>
+                      Read under the trees<small>A quiet corner. A good book.</small>
+                    </span>
+                    <ChevronRight size={18} />
+                  </button>
+                  {!worldError && (
+                    <button
+                      className="directory-shortcut shop-shortcut"
+                      disabled={!connected || seating}
+                      onClick={() => world.current.goToShopSpot('entrance')}
+                    >
+                      <Store size={18} />
+                      <span>
+                        C.A. Shop<small>Go to the stairs</small>
+                      </span>
+                      <ChevronRight size={18} />
+                    </button>
+                  )}
+                </>
+              )}
+              <div className="right-hud">
+                <MiniMap meetings={meetings} position={position} roomId={roomId} />
+                {!room && (
+                  <div className="quiet-note">
+                    <Leaf size={16} />
+                    <span>
+                      Take your time.
+                      <br />
+                      There’s no rush here.
+                    </span>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+          <div className={`crosshair ${locked || inShop ? 'visible' : ''}`} />
+          {pickup && <ItemView selection={pickup} world={world.current} />}
           {phoneOpen && (
             <>
               <div className="phone-backdrop" aria-hidden="true" />
@@ -893,7 +960,8 @@ export default function App() {
           {!locked && !directory && !modal && !phoneOpen && !worldError && !atriumSeat && (
             <button className="look-prompt" onClick={() => world.current?.lock()}>
               <MousePointer2 size={15} />
-              Click the hall to look around<span>ESC to release your cursor</span>
+              {inShop ? 'Click to look around' : 'Click the hall to look around'}
+              <span>ESC to release your cursor</span>
             </button>
           )}
 
@@ -1420,6 +1488,10 @@ export default function App() {
               directory also lets you enter any room directly.
             </p>
             <p>
+              Turn around at the entrance and take the stairs up to the C.A. Shop. Aim at a display
+              piece and press E for Pickup. Drag to rotate it or press Esc to put it down.
+            </p>
+            <p>
               Sit on either tree bench in the atrium, then choose “Sit &amp; read” to browse the Big
               Book PDFs. Press W or “Stand up” when you’re ready to go. The music button starts a
               gentle instrumental loop; it pauses inside meetings.
@@ -1428,11 +1500,21 @@ export default function App() {
               <Headphones size={20} />
               <span>
                 Join hallway audio to listen. Unmute to talk to anyone nearby. Voices fade as you
-                walk apart and stop at {HALLWAY_VOICE_RANGE} metres. Entering a room disconnects
+                walk apart and stop at {HALLWAY_VOICE_RANGE} metres. Entering a meeting disconnects
                 hallway audio. In a meeting, everyone on room audio hears you at the same volume.
               </span>
             </div>
           </div>
+        </Modal>
+      )}
+      {modal === 'shop' && (
+        <Modal title="Shop guide" eyebrow="C.A. Shop · Upper floor" onClose={() => setModal(null)}>
+          <ShopGuide
+            onVisit={(spot) => {
+              setModal(null);
+              world.current.goToShopSpot(spot);
+            }}
+          />
         </Modal>
       )}
       {modal === 'poster' && room && (

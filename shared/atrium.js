@@ -1,3 +1,5 @@
+import { floorHeight } from './shop.js';
+
 export const ATRIUM_TREES = [
   { id: 'sunlit-tree', name: 'The sunlit tree', x: 0, z: 5.7 },
   { id: 'quiet-tree', name: 'The quiet tree', x: 0, z: -7 },
@@ -8,7 +10,7 @@ export const HALLWAY_VOICE_RANGE = 5;
 const FULL_VOLUME_DISTANCE = 1.5;
 
 export function hallwayGain(a, b) {
-  const distance = Math.hypot(a.x - b.x, a.z - b.z);
+  const distance = Math.hypot(a.x - b.x, a.z - b.z, floorHeight(a.x, a.z) - floorHeight(b.x, b.z));
   if (distance <= FULL_VOLUME_DISTANCE) return 1;
   if (distance >= HALLWAY_VOICE_RANGE) return 0;
   return ((HALLWAY_VOICE_RANGE - distance) / (HALLWAY_VOICE_RANGE - FULL_VOLUME_DISTANCE)) ** 2;

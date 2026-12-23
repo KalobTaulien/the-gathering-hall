@@ -1,0 +1,60 @@
+// The extension is continuous with the atrium. The two flights run side by side
+// so floor height is unambiguous for visitors, avatars and proximity audio.
+export const STAIR_DOOR = '@stairs';
+export const SHOP_DOOR = '@shop';
+export const UPPER_FLOOR = 3.6;
+export const SHOP_ENTRY = 33.6;
+export const SHOP_END = 53.6;
+export const FLIGHT_START = 25;
+export const FLIGHT_LENGTH = 6;
+export const SHELF_ROWS = [1.55, 1.1, 0.65];
+export const SHELF_COLUMNS = 10;
+export const DEPARTMENTS = [
+  { id: 'keytags', name: 'Keytags', side: 1, z: 38, color: '#26635b' },
+  { id: 'medallions', name: 'Medallions', side: -1, z: 38, color: '#915233' },
+  { id: 'pamphlets', name: 'Pamphlets', side: 1, z: 43.3, color: '#496583' },
+  { id: 'books', name: 'Books', side: -1, z: 43.3, color: '#854657' },
+  { id: 'misc', name: 'Misc items', side: 1, z: 48.6, color: '#63703e' },
+];
+
+export function floorHeight(x, z) {
+  if (z >= SHOP_ENTRY) return UPPER_FLOOR;
+  const progress = Math.min(1, Math.max(0, (z - FLIGHT_START) / FLIGHT_LENGTH));
+  return progress * UPPER_FLOOR * (x < -1.5 ? -1 : 1);
+}
+
+export function areaAt({ x, z }) {
+  if (z <= 22.15) return 'atrium';
+  if (z >= SHOP_ENTRY) return 'shop';
+  if (z < 31) return 'stairs';
+  return x < -1.5 ? 'lower' : 'upper';
+}
+
+// Wall cases are 4.47 m wide. Keep the islands separate from the cases
+// so there is a continuous browsing aisle down both sides.
+const fixtures = [
+  ...DEPARTMENTS.flatMap(({ side, z }) => [
+    [side * 5.89, z, 0.43, 2.24],
+    [side * 2.78, z, 0.605, 1.11],
+  ]),
+  [-5.63, 48.6, 0.65, 2.1],
+  [-2.78, 48.6, 0.74, 0.74],
+  [0, 51.6, 2.25, 0.6],
+  [0.48, 52.65, 0.32, 0.32],
+  [4.72, 52.35, 0.77, 0.77],
+  [-4.72, 52.35, 0.77, 0.77],
+];
+
+export function canWalkExtension(x, z, radius, stairsOpen, shopOpen) {
+  if (z < 22.3 + radius) return stairsOpen && Math.abs(x) < 1.025 - radius;
+  if (z < SHOP_ENTRY - 0.16 - radius) {
+    if (x < -4.5 + radius || x > 1.5 - radius) return false;
+    return z < FLIGHT_START - radius || Math.abs(x + 1.5) > radius + 0.15;
+  }
+  if (z < SHOP_ENTRY + 0.16 + radius) return shopOpen && Math.abs(x) < 1.025 - radius;
+  if (Math.abs(x) > 6.3 - radius || z > SHOP_END - radius) return false;
+  return !fixtures.some(
+    ([cx, cz, halfWidth, halfDepth]) =>
+      Math.abs(x - cx) < halfWidth + radius && Math.abs(z - cz) < halfDepth + radius,
+  );
+}

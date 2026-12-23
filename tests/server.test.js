@@ -26,7 +26,7 @@ test('walking respects closed doors, walls, furniture, and open doorways', () =>
   assert.equal(canWalk(meetings, new Set(['a-new-day']), -6, 12), true);
   assert.equal(canWalk(meetings, new Set(['a-new-day']), -6, 14), false);
   assert.equal(canWalk(meetings, new Set(), 0, 5.7), false);
-  assert.equal(canWalk(meetings, new Set(), 0, 24), false);
+  assert.equal(canWalk(meetings, new Set(), 0, 22.15), false);
   assert.equal(roomAt(meetings, -7.2, 12)?.id, 'a-new-day');
   assert.equal(roomAt(meetings, 0, 12), null);
 });
@@ -51,6 +51,24 @@ async function testHall(t, config = loadConfig(), env = {}) {
 }
 
 const send = (guest, event, data = {}) => guest.socket.timeout(2000).emitWithAck(event, data);
+
+test('hallway audio follows visitors upstairs and accounts for elevation between flights', async (t) => {
+  const { guest, server } = await testHall(t);
+  const arrive = async (name, x, z) => {
+    const person = await guest(name);
+    person.socket.emit('position', { x, z, yaw: 0 });
+    await send(person, 'voice:join', { roomId: null });
+    const state = server.guests.get(person.id);
+    assert.deepEqual(state.position, { x, z, yaw: 0 });
+    return state;
+  };
+  const above = await arrive('Up', 0, 30);
+  const below = await arrive('Down', -3, 30);
+  assert.equal(above.nearby.has(below.id), false);
+  const first = await arrive('First', 0, 40);
+  const second = await arrive('Second', 1, 40);
+  assert.equal(first.nearby.get(second.id).gain, 1);
+});
 
 test('hallway volume falls with distance in every direction and stops at five metres', () => {
   const origin = { x: 0, z: 0 };

@@ -6,6 +6,9 @@ import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atr
 import { POSTERS, POSTER_SIZE } from '../shared/posters.js';
 import { APP_LINKS } from '../shared/app-links.js';
 import { createGait } from './walk.js';
+import { floorHeight, SHOP_ENTRY, SHOP_DOOR, STAIR_DOOR } from '../shared/shop.js';
+import { buildExtension } from './shop-space.js';
+import { buildDisplays, Pickup } from './shop-items.js';
 import { makePhoneScreen } from './phone-texture.js';
 import { makePosterTexture } from './poster-texture.js';
 import { makePlasterTexture, makeStoneTexture, makeWoodTexture, scaleBoxUVs } from './surfaces.js';
@@ -405,9 +408,11 @@ export class HallWorld {
   }
 
   build() {
-    const scene = this.scene;
-    scene.add(new THREE.HemisphereLight('#fff7df', '#89927e', 2.7));
+    const scene = (this.hall = new THREE.Group());
+    this.scene.add(scene);
+    this.scene.add(new THREE.HemisphereLight('#fff7df', '#89927e', 2.7));
     const sun = new THREE.DirectionalLight('#fff0ca', 3.6);
+    this.sun = sun;
     sun.position.set(-10, 22, 8);
     sun.castShadow = true;
     Object.assign(sun.shadow.camera, {
@@ -421,11 +426,10 @@ export class HallWorld {
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.001;
     sun.shadow.normalBias = 0.04;
-    scene.add(sun);
-    scene.add(sun.target);
+    this.scene.add(sun, sun.target);
     // The atrium's limestone tiles, brass inlay and tree rings are one Blender model
     // (blender/make_architecture.py). This slab under them shows through the grout lines.
-    box(scene, 35, 0.2, 44, 0, -0.13, 1, mat('#aaa28e'));
+    box(scene, 35, 0.2, 43.3, 0, -0.13, 0.65, mat('#aaa28e'));
     addModel(scene, '/models/atrium-floor.glb', { grain: { Tile: stoneGrain } });
     // A high pitched glass roof on king-post timber trusses (blender/make_roof.py): the ridge,
     // purlins, glazing and the gable over the back wall are one model, and one truss model is
@@ -444,10 +448,20 @@ export class HallWorld {
         box(scene, 0.7, 0.14, 0.74, x, 0.07, z, palette.stone);
       }
     }
-    // The end walls, a little wider than the hall so their corners meet the side walls; the
-    // entrance end (behind where visitors arrive) matches the reception end.
+    // Leave a real opening in the entrance wall directly behind spawn.
     box(scene, 12.3, 6, 0.3, 0, 3, -20.2, palette.plaster);
-    box(scene, 12.3, 6, 0.3, 0, 3, 22.15, palette.plaster);
+    for (const side of [-1, 1]) box(scene, 5.08, 6, 0.3, side * 3.61, 3, 22.15, palette.plaster);
+    box(scene, 2.14, 3, 0.3, 0, 4.5, 22.15, palette.plaster);
+    this.extension = buildExtension({
+      scene: this.scene,
+      addModel,
+      makeFigure,
+      box,
+      mat,
+      textPanel,
+      woodGrain,
+      palette,
+    });
     // A large C.A. logo in relief above the reception desk, traced from public/ca-logo.png
     // (blender/make_logo.py).
     addModel(scene, '/models/ca-logo.glb', { z: -20.05, shadow: false });
@@ -572,14 +586,18 @@ export class HallWorld {
       wallBays(bays, { axis: 'z', at: s * 5.81, from: start, to: 22, normal: { x: -s, z: 0 } });
     }
     wallBays(bays, { axis: 'x', at: -20.05, from: -5.81, to: 5.81, normal: { x: 0, z: 1 } });
-    wallBays(bays, { axis: 'x', at: 22, from: -5.81, to: 5.81, normal: { x: 0, z: -1 } });
-    addInstances(this.scene, '/models/wall-hall.glb', bays);
-    addInstances(this.scene, '/models/wall-room.glb', this.roomBays);
-    addInstances(this.scene, '/models/wall-cornice.glb', this.corniceBays);
+    for (const [from, to] of [
+      [-5.81, -1.36],
+      [1.36, 5.81],
+    ])
+      wallBays(bays, { axis: 'x', at: 22, from, to, normal: { x: 0, z: -1 } });
+    addInstances(this.hall, '/models/wall-hall.glb', bays);
+    addInstances(this.hall, '/models/wall-room.glb', this.roomBays);
+    addInstances(this.hall, '/models/wall-cornice.glb', this.corniceBays);
   }
 
   buildRoom(meeting) {
-    const scene = this.scene,
+    const scene = this.hall,
       s = roomSign(meeting),
       z = meeting.position,
       center = roomCenter(meeting);
@@ -811,7 +829,7 @@ export class HallWorld {
     const group = new THREE.Group();
     group.position.set(x, y, z);
     group.rotation.y = rotationY;
-    this.scene.add(group);
+    this.hall.add(group);
     const spot = { group, phone: null };
     addModel(group, '/models/phone-stand.glb');
     createPhone(getPhoneScreens().idle.texture)
@@ -942,6 +960,7 @@ export class HallWorld {
     };
     document.addEventListener('mousemove', this.onMove);
     this.onKeyDown = (e) => {
+      if (this.pickup && ['Escape', 'KeyE'].includes(e.code)) return this.putDown();
       if (this.phoneView && ['Escape', 'KeyE'].includes(e.code)) return this.closePhone();
       if (!this.active || this.inputPaused || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))
         return;
@@ -980,7 +999,16 @@ export class HallWorld {
       if (this.phoneView) return this.phoneClick(e);
       if (this.active && !this.inputPaused) {
         if (this.locked) this.interact();
-        else this.lock();
+        else {
+          const rect = this.renderer.domElement.getBoundingClientRect();
+          const ndc = new THREE.Vector2(
+            (2 * (e.clientX - rect.left)) / rect.width - 1,
+            1 - (2 * (e.clientY - rect.top)) / rect.height,
+          );
+          const selected = this.extensionTarget(ndc);
+          if (selected) this.interact(selected);
+          else this.lock();
+        }
       }
     };
     this.renderer.domElement.addEventListener('click', this.onClick);
@@ -1025,12 +1053,14 @@ export class HallWorld {
     }
   }
   enter() {
+    this.clearPickup();
     this.active = true;
     this.camera.position.set(0, 1.68, 19);
     this.yaw = 0;
     this.pitch = 0;
   }
   navigate(meeting, inside = false) {
+    this.clearPickup();
     this.stand();
     if (inside) this.openDoors.add(meeting.id);
     const s = roomSign(meeting);
@@ -1043,6 +1073,7 @@ export class HallWorld {
     }
   }
   lobby() {
+    this.clearPickup();
     this.stand();
     this.camera.position.set(0, 1.68, 19);
     this.yaw = 0;
@@ -1095,9 +1126,76 @@ export class HallWorld {
     this.atriumSeat = null;
     this.camera.position.y = 1.68;
   }
-  interact() {
-    const target = this.currentTarget;
+  goToShopSpot(spot) {
+    this.stand();
+    this.keys.clear();
+    this.touchMove = { x: 0, y: 0 };
+    this.pitch = 0;
+    this.yaw = Math.PI;
+    let x = 0,
+      z = 17.25;
+    if (spot === 'lower' || spot === 'upper') {
+      z = 23.6;
+      if (spot === 'lower') {
+        x = -3;
+        this.pitch = -0.28;
+      }
+    } else if (spot === 'counter') {
+      z = 47.75;
+      this.pitch = 0.04;
+    } else if (spot === 'exit') {
+      z = 36;
+      this.yaw = 0;
+    } else if (spot?.side) {
+      x = 3.78 * spot.side;
+      z = spot.z + spot.side * 0.2035;
+      this.yaw = (-spot.side * Math.PI) / 2;
+      this.pitch = -0.145;
+    }
+    this.camera.position.set(x, 1.68 + floorHeight(x, z), z);
+    this.currentTarget = null;
+  }
+  extensionTarget(ndc) {
+    const { z } = this.camera.position;
+    if (z < 17) return null;
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const portal = this.raycaster.intersectObjects(this.extension.targets, false)[0];
+    if (portal && portal.distance < (z < 22 ? 5.2 : 3.65)) {
+      const door = portal.object.userData;
+      if (!this.openDoors.has(door.id) || Math.abs(z - door.z) > 0.63) return door;
+    }
+    if (z < SHOP_ENTRY || !this.products) return null;
+    const hit = this.raycaster.intersectObjects(this.products, false)[0];
+    if (hit?.distance < 2.55) return hit.object.userData;
+    return null;
+  }
+  putDown() {
+    if (!this.pickup || this.pickup.returning) return;
+    this.pickup.returning = true;
+    this.callbacks.onPickup?.(null);
+  }
+  clearPickup() {
+    if (!this.pickup) return;
+    this.pickup.dispose();
+    this.pickup = null;
+    this.callbacks.onPickup?.(null);
+  }
+  interact(target = this.currentTarget) {
     if (!target) return;
+    if (target.type === 'portal') {
+      if (!target.id) return this.callbacks.onNotice?.('The lower level is locked.');
+      if (this.openDoors.has(target.id)) {
+        if (Math.abs(this.camera.position.z - target.z) > 0.63) this.openDoors.delete(target.id);
+      } else this.openDoors.add(target.id);
+      return;
+    }
+    if (target.type === 'product' && !this.pickup) {
+      this.pickup = new Pickup(target, this.camera);
+      this.touchMove = { x: 0, y: 0 };
+      this.pause(true);
+      this.callbacks.onPickup?.({ item: target.item, department: target.department });
+      return;
+    }
     if (target.type === 'door') {
       if (
         this.openDoors.has(target.meeting.id) &&
@@ -1173,7 +1271,11 @@ export class HallWorld {
   moveMember(id, position) {
     const avatar = this.avatars.get(id);
     if (avatar && position) {
-      avatar.userData.target = new THREE.Vector3(position.x, avatar.userData.lift, position.z);
+      avatar.userData.target = new THREE.Vector3(
+        position.x,
+        floorHeight(position.x, position.z) + avatar.userData.lift,
+        position.z,
+      );
       avatar.userData.yaw = position.yaw || 0;
     }
   }
@@ -1191,7 +1293,7 @@ export class HallWorld {
       this.camera.position.set(3.7 + Math.sin(time * 0.06) * 0.25, 2.7, 21);
       this.camera.lookAt(-1.8, 2.15, -8);
     } else {
-      if (!this.inputPaused) {
+      if (!this.inputPaused && !this.pickup) {
         if (this.keys.has('ArrowLeft')) this.yaw += dt * 1.5;
         if (this.keys.has('ArrowRight')) this.yaw -= dt * 1.5;
         if (this.seated !== null) {
@@ -1228,7 +1330,7 @@ export class HallWorld {
           }
           const bob =
             length > 0 && this.jumpHeight === 0 ? Math.sin(time * (sprinting ? 12 : 9)) * 0.018 : 0;
-          p.y = 1.68 + this.jumpHeight + bob;
+          p.y = 1.68 + floorHeight(p.x, p.z) + this.jumpHeight + bob;
         }
       }
       this.yaw = THREE.MathUtils.euclideanModulo(this.yaw + Math.PI, Math.PI * 2) - Math.PI;
@@ -1243,20 +1345,25 @@ export class HallWorld {
         this.callbacks.onPosition?.({ x: p.x, z: p.z, yaw: this.yaw });
         this.lastSend = time;
       }
-      this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
-      const hit = this.raycaster
-        .intersectObjects(this.targets)
-        .find(
-          (hit) => hit.distance < (['screen', 'poster'].includes(hit.object.userData.type) ? 7 : 3),
-        );
-      this.currentTarget = hit?.object.userData || null;
+      this.camera.updateMatrixWorld();
+      const aim = new THREE.Vector2(0, 0);
+      this.raycaster.setFromCamera(aim, this.camera);
+      const hit =
+        p.z < 22 &&
+        this.raycaster
+          .intersectObjects(this.targets)
+          .find(
+            (hit) =>
+              hit.distance < (['screen', 'poster'].includes(hit.object.userData.type) ? 7 : 3),
+          );
+      this.currentTarget = this.extensionTarget(aim) || hit?.object?.userData || null;
       if (
         ['chair', 'poster', 'phone'].includes(this.currentTarget?.type) &&
         this.currentTarget.meeting &&
         this.currentTarget.meeting.id !== room
       )
         this.currentTarget = null;
-      if (!this.currentTarget && this.seated === null) {
+      if (!this.currentTarget && this.seated === null && p.z < 22) {
         const nearby = this.meetings.find(
           (m) => Math.hypot(p.x - roomSign(m) * 6, p.z - m.position) < 2.6,
         );
@@ -1286,27 +1393,48 @@ export class HallWorld {
       if (this.atriumSeat) this.currentTarget = { type: 'reading' };
       const target = this.currentTarget;
       const hint =
-        target?.type === 'door'
-          ? `${this.openDoors.has(target.meeting.id) ? 'Close' : 'Open'} ${target.meeting.name}`
-          : target?.type === 'chair'
-            ? 'Take a seat'
-            : target?.type === 'phone'
-              ? 'Get the C.A. Meeting Finder app'
-              : target?.type === 'poster'
-                ? `Read ${POSTERS.find((poster) => poster.id === target.posterId)?.short}`
-                : target?.type === 'screen'
-                  ? 'Open Zoom meeting'
-                  : target?.type === 'tree-seat'
-                    ? 'Sit under the tree'
-                    : target?.type === 'reading'
-                      ? 'Sit & read the Big Book'
-                      : '';
+        target?.type === 'portal'
+          ? !target.id
+            ? 'Lower level · Locked'
+            : `${this.openDoors.has(target.id) ? 'Close' : 'Open'} ${p.z > target.z ? target.back : target.label}`
+          : target?.type === 'product'
+            ? `Pickup · ${target.item.name}`
+            : target?.type === 'door'
+              ? `${this.openDoors.has(target.meeting.id) ? 'Close' : 'Open'} ${target.meeting.name}`
+              : target?.type === 'chair'
+                ? 'Take a seat'
+                : target?.type === 'phone'
+                  ? 'Get the C.A. Meeting Finder app'
+                  : target?.type === 'poster'
+                    ? `Read ${POSTERS.find((poster) => poster.id === target.posterId)?.short}`
+                    : target?.type === 'screen'
+                      ? 'Open Zoom meeting'
+                      : target?.type === 'tree-seat'
+                        ? 'Sit under the tree'
+                        : target?.type === 'reading'
+                          ? 'Sit & read the Big Book'
+                          : '';
       if (hint !== this.lastHint) {
         this.lastHint = hint;
         this.callbacks.onHint?.(hint);
       }
     }
     this.updatePhone(dt, time);
+    const z = this.camera.position.z;
+    const lookingBack = Math.cos(this.yaw);
+    this.hall.visible = z < 25 || (z <= SHOP_ENTRY && lookingBack > -0.6);
+    this.extension.shop.visible = z >= SHOP_ENTRY || (z > 24 && lookingBack < 0.6);
+    // Move the shadow camera along with the visitor, preserving the direction of sunlight.
+    this.sun.target.position.z = THREE.MathUtils.clamp((z - 22) * 4, 0, 40);
+    this.sun.position.z = this.sun.target.position.z + 8;
+    if (!this.products && (z > 22 || this.openDoors.has(STAIR_DOOR))) {
+      this.extension.furnishShop();
+      this.products = buildDisplays(this.extension.shop, loadModel);
+    }
+    for (const { id, hinge } of this.extension.doors) {
+      const goal = this.openDoors.has(id) ? (id === SHOP_DOOR ? 1.37 : 0) : -Math.PI / 2;
+      hinge.rotation.y = THREE.MathUtils.damp(hinge.rotation.y, goal, 9, dt);
+    }
     for (const door of this.doors) {
       const goal = this.openDoors.has(door.meeting.id)
         ? roomSign(door.meeting) * Math.PI * 0.48
@@ -1336,6 +1464,10 @@ export class HallWorld {
       avatar.userData.label.quaternion.copy(this.camera.quaternion);
     }
     this.renderer.render(this.scene, this.camera);
+    if (this.pickup) {
+      this.pickup.render(this.renderer, this.camera.aspect, dt);
+      if (this.pickup.returning && this.pickup.t === 0) this.clearPickup();
+    }
   };
   disposeObject(object) {
     object.traverse((child) => {
@@ -1347,6 +1479,7 @@ export class HallWorld {
     });
   }
   dispose() {
+    this.clearPickup();
     cancelAnimationFrame(this.frame);
     this.unlock();
     this.resizeObserver?.disconnect();
