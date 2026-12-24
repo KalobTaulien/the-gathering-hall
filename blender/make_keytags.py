@@ -39,6 +39,10 @@ HOLE_R = 27
 BODY = 20  # half the thickness of the plastic, without the faces
 FACE = 22.6  # half the thickness with them
 DESIGN_Y = 6  # the printed circle sits a touch above the centre
+# Both faces have one outer and one inner circle: the outer and inner edge of each foil line. The
+# product photos seem to show pairs of lines on the front, but that is only light on their edges.
+OUTER_RING = (242.5, 236.5)
+INNER_RING = (156, 150)
 
 
 c.reset()
@@ -77,10 +81,6 @@ def teardrop(inset=0.0):
 
 def shift(loops, dy):
     return [[(x, y + dy) for x, y in loop] for loop in loops]
-
-
-def band(outer, inner):
-    return [circle(outer, steps=72), circle(inner, steps=72)]
 
 
 def sweep(name, centres, axes, material, sides=8, closed=False):
@@ -140,22 +140,30 @@ def hardware(metal):
 
 # ====================================================================== THE TWO FACES ===
 def front_design():
-    """The surround every keytag shares, ending at the hole its centre plate stands in."""
-    design = band(242, 236.5) + band(231.5, 226) + band(165, 159.5) + [circle(154.5, steps=72)]
+    """The surround every keytag shares. It ends at the hole its centre plate stands in, and the gap
+    left round that plate is the inner circle."""
+    design = [circle(radius, steps=72) for radius in (*OUTER_RING, INNER_RING[0])]
     design += SERIF.arc("WE’RE HERE AND", 38, 196, 174, 0, stretch=1.0)
     design += SERIF.arc("WE’RE FREE", 38, 196, 198.5, 319, stretch=0.96)
-    design += SANS.arc('TM', 14, 205, 323.5, 331.5)
+    design += SANS.arc('TM', 14, 184, 324, 333)
     return design
 
 
 def back_design():
-    """The C.A. logo, scaled so its outer ring matches the one on the front."""
+    """The C.A. logo, scaled so its outer ring matches the one on the front. Its two rings are drawn
+    as true circles, because the traced ones are slightly angular."""
     loops, _ = trace_image(logo_path, 0.45, tolerance=1.0)
     outer = max(loops, key=lambda loop: abs(area(loop)))
     xs, ys = [x for x, _ in outer], [y for _, y in outer]
     cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
-    k = 484 / (max(xs) - min(xs))
-    return [[((x - cx) * k, (y - cy) * k) for x, y in loop] for loop in loops]
+    k = 2 * OUTER_RING[0] / (max(xs) - min(xs))
+    loops = [[((x - cx) * k, (y - cy) * k) for x, y in loop] for loop in loops]
+    # The outlines of the rings are the only ones that go all the way round the centre at one distance.
+    distances = [[math.hypot(x, y) for x, y in loop] for loop in loops]
+    design = [loop for loop, r in zip(loops, distances) if max(r) - min(r) > 2]
+    if len(loops) - len(design) != 4:
+        raise SystemExit('The logo should have two rings')
+    return design + [circle(radius, steps=72) for radius in (*OUTER_RING, *INNER_RING)]
 
 
 def plate(loops, plastic, turned=False):
@@ -193,7 +201,7 @@ def keytag(name, colours, centre, metal='Nickel'):
     for part in (
         c.shared_mesh('-'.join(colours), shell, plastic, foil),
         c.shared_mesh(metal, hardware, METAL[metal]),
-        c.shared_mesh(f'{name}-centre', plate, [circle(149, steps=72)] + centre, plastic),
+        c.shared_mesh(f'{name}-centre', plate, [circle(INNER_RING[1], steps=72)] + centre, plastic),
     ):
         obj = bpy.data.objects.new(f'{name}-{part.name}', part)
         obj.parent = root
