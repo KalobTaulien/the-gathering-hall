@@ -47,9 +47,9 @@ Turn around at spawn or choose **C.A. Shop** in the Atrium. Open the door with *
 
 Follow the centre aisle to the shopkeeper, or use **Shop guide** to visit a department, the counter or the exit. Click a nearby piece or aim at it and press **E** for **Pickup**. The piece spins in front of you. Drag to turn it by hand, choose **Spin** to resume, or use **Put down**, **E** or **Esc** to return it. Other visitors can still inspect the same piece.
 
-[config/shop.json](config/shop.json) has one array each for `keytags`, `medallions`, `pamphlets`, `books` and `misc`. Each department holds 30 products across three shelves. Its island repeats the first three entries. Products fill the shelves from the top left, and temporary samples stand in the places that are still empty. One model file can hold several products: `keytags.glb#90-days` picks the object named `90-days`.
+[config/shop.json](config/shop.json) has one array each for `keytags`, `medallions`, `pamphlets`, `books` and `misc`. Each department holds 30 products across three shelves. With more than 30, its rows stand closer together to fit them all. Its island repeats the first three entries. Products fill the shelves from the top left, and temporary samples stand in the places that are still empty. One model file can hold several products: `keytags.glb#90-days` picks the object named `90-days`.
 
-Each entry takes a `name`, a `description` (blank lines between paragraphs, `## ` headings and `*italics*`), a `model` path such as `/models/shop/book.glb` under `public/`, and an optional HTTPS `shopifyUrl`. The link appears only during Pickup and opens in a new tab. Author models upright facing +Z. The hall centres and scales them to fit. Rebuild the client after changing the catalogue.
+Each entry takes a `name`, an optional `description` (blank lines between paragraphs, `## ` headings and `*italics*`), a `model` path such as `/models/shop/book.glb` under `public/`, and an optional HTTPS `shopifyUrl`. The link appears only during Pickup and opens in a new tab. Author models upright facing +Z. The hall centres and scales them to fit. Rebuild the client after changing the catalogue.
 
 ## Reading beneath the trees
 
@@ -81,6 +81,7 @@ The meeting-room chairs, the atrium tree areas, the meeting-room doors, sconces,
 | [make_keytags.py](blender/make_keytags.py)                         | `public/models/shop/keytags.glb`                                                                         | Keytags for the shop, modelled from product photographs: newcomer to 20 years, with foil sunk into coloured plastic and the C.A. logo on the back. [outlines.py](blender/outlines.py) traces the logo and sets the lettering.                                                                                                                                                                            |
 | [make_medallions.py](blender/make_medallions.py)                   | `public/models/shop/medallions.glb`                                                                      | Medallions for the shop, modelled from product photographs: raised lettering on aged bronze, and one in green enamel. The aging is a texture made by the script.                                                                                                                                                                                                                                         |
 | [make_recovery_medallions.py](blender/make_recovery_medallions.py) | `public/models/shop/recovery-medallions.glb`                                                             | The coloured recovery medallions for the shop. They share one gold coin, and a table in the script sets each colour's enamel and the year it shows.                                                                                                                                                                                                                                                      |
+| [make_pamphlets.py](blender/make_pamphlets.py)                     | `public/models/shop/pamphlets.glb`                                                                       | The pamphlets for the shop: one folded letter-size sheet and one cover layout, with a table in the script for each title and paper colour.                                                                                                                                                                                                                                                               |
 
 To regenerate a model:
 
@@ -102,6 +103,7 @@ blender --background --python blender/make_shop.py -- public/models blender/shop
 blender --background --python blender/make_keytags.py -- public/ca-logo.png public/models/shop/keytags.glb blender/keytags.blend
 blender --background --python blender/make_medallions.py -- public/ca-logo.png public/models/shop/medallions.glb blender/medallions.blend
 blender --background --python blender/make_recovery_medallions.py -- public/ca-logo.png public/models/shop/recovery-medallions.glb blender/recovery-medallions.blend
+blender --background --python blender/make_pamphlets.py -- public/ca-logo.png public/models/shop/pamphlets.glb blender/pamphlets.blend
 ```
 
 The signs, reception, poster and room scripts share helpers in [blender/common.py](blender/common.py). (The `bpy` pip module works too: `python -m venv .venv && .venv/bin/pip install bpy`, then run the script with that interpreter.)

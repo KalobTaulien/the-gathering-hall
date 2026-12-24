@@ -259,14 +259,20 @@ def circle(radius, center=(0, 0), steps=96):
 def rasterize(loops, size, extent):
     """Which pixels the shape covers, as a size x size array with row 0 at the bottom, for the
     square reaching `extent` from the origin."""
-    inside = np.zeros((size, size), dtype=bool)
-    centres = ((np.arange(size) + 0.5) / size * 2 - 1) * extent
+    return covered(loops, (size, size), (0, 0), (extent, extent))
+
+
+def covered(loops, size, centre, half):
+    """Which pixels of a (width, height) image the shape covers, with row 0 at the bottom, for the
+    box reaching `half` from `centre` along x and y."""
+    inside = np.zeros((size[1], size[0]), dtype=bool)
+    xs, ys = (((np.arange(n) + 0.5) / n * 2 - 1) * h + c for n, h, c in zip(size, half, centre))
     for loop in loops:
         for (x0, y0), (x1, y1) in zip(loop, loop[1:] + loop[:1]):
-            rows = np.nonzero((centres > min(y0, y1)) & (centres <= max(y0, y1)))[0]
+            rows = np.nonzero((ys > min(y0, y1)) & (ys <= max(y0, y1)))[0]
             if len(rows):
-                crossings = x0 + (centres[rows] - y0) * (x1 - x0) / (y1 - y0)
-                inside[rows] ^= centres[None, :] > crossings[:, None]
+                crossings = x0 + (ys[rows] - y0) * (x1 - x0) / (y1 - y0)
+                inside[rows] ^= xs[None, :] > crossings[:, None]
     return inside
 
 

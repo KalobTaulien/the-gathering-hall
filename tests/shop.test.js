@@ -120,10 +120,29 @@ test('a product takes the first shelf place and island, and samples fill the res
   assert.equal(books[1].userData.model.visible, true);
 });
 
+test('a department with more than 30 products makes its rows longer', async () => {
+  const products = Array.from({ length: 32 }, (_, i) => ({
+    name: 'Pamphlet ' + i,
+    model: '/p.glb',
+  }));
+  const source = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.01));
+  const shop = new THREE.Group();
+  const targets = buildDisplays(shop, async () => source, { ...empty, pamphlets: products });
+  await Promise.resolve();
+  shop.updateMatrixWorld();
+  const stocked = targets.filter((t) => t.userData.department === 'Pamphlets');
+  const shelved = stocked.filter((t) => Math.abs(t.parent.position.x) > 5);
+  assert.deepEqual(new Set(shelved.map((t) => t.userData.item)), new Set(products));
+  assert.equal(shelved.length, 32, 'no samples among them');
+  assert.equal(stocked.length, 35);
+  const boxes = shelved.map((t) => new THREE.Box3().setFromObject(t).expandByScalar(-1e-6));
+  boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => assert.ok(!a.intersectsBox(b))));
+});
+
 test('every product in the catalogue has a model file and a valid shop link', () => {
   for (const { id } of DEPARTMENTS)
     for (const item of catalog[id]) {
-      assert.ok(item.name && item.description);
+      assert.ok(item.name);
       const [file, name] = item.model.split('#');
       const glb = readFileSync(new URL('../public' + file, import.meta.url));
       const { nodes } = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));

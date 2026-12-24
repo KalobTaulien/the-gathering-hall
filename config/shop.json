@@ -291,7 +291,168 @@
       "shopifyUrl": "https://shop.ca.org/products/blue-metal-recovery-medallions?variant=48451864592617"
     }
   ],
-  "pamphlets": [],
+  "pamphlets": [
+    {
+      "name": "To The Newcomer",
+      "model": "/models/shop/pamphlets.glb#to-the-newcomer",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564596457"
+    },
+    {
+      "name": "The First 30 Days",
+      "model": "/models/shop/pamphlets.glb#the-first-30-days",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564498153"
+    },
+    {
+      "name": "Tools of Recovery",
+      "model": "/models/shop/pamphlets.glb#tools-of-recovery",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564661993"
+    },
+    {
+      "name": "Choosing Your Sponsor",
+      "model": "/models/shop/pamphlets.glb#choosing-your-sponsor",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564072169"
+    },
+    {
+      "name": "Tips for Staying Clean & Sober",
+      "model": "/models/shop/pamphlets.glb#tips-for-staying-clean-and-sober",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564563689"
+    },
+    {
+      "name": "Cocaine Anonymous Self-Test",
+      "model": "/models/shop/pamphlets.glb#self-test",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564203241"
+    },
+    {
+      "name": "A Higher Power",
+      "model": "/models/shop/pamphlets.glb#a-higher-power",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453563842793"
+    },
+    {
+      "name": "…And All Other Mind-Altering Substances",
+      "model": "/models/shop/pamphlets.glb#and-all-other-mind-altering-substances",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453563941097"
+    },
+    {
+      "name": "What is C.A.?",
+      "model": "/models/shop/pamphlets.glb#what-is-ca",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564727529"
+    },
+    {
+      "name": "Crack",
+      "model": "/models/shop/pamphlets.glb#crack",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564236009"
+    },
+    {
+      "name": "The Home Group",
+      "model": "/models/shop/pamphlets.glb#the-home-group",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564530921"
+    },
+    {
+      "name": "A Guide to the 12 Steps",
+      "model": "/models/shop/pamphlets.glb#a-guide-to-the-12-steps",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453563810025"
+    },
+    {
+      "name": "Unity",
+      "model": "/models/shop/pamphlets.glb#unity",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564694761"
+    },
+    {
+      "name": "The 7th Tradition",
+      "model": "/models/shop/pamphlets.glb#the-7th-tradition",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564465385"
+    },
+    {
+      "name": "A New High From H&I",
+      "model": "/models/shop/pamphlets.glb#a-new-high-from-h-and-i",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453563908329"
+    },
+    {
+      "name": "Reaching Out to the Deaf and Hard of Hearing",
+      "model": "/models/shop/pamphlets.glb#reaching-out-to-the-deaf",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564432617"
+    },
+    {
+      "name": "Being of Service",
+      "model": "/models/shop/pamphlets.glb#being-of-service",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564039401"
+    },
+    {
+      "name": "Yes, You Can Start a Meeting",
+      "model": "/models/shop/pamphlets.glb#yes-you-can-start-a-meeting",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564825833"
+    },
+    {
+      "name": "C.A. is Also for the LGBTQ+ Addict",
+      "model": "/models/shop/pamphlets.glb#ca-is-also-for-the-lgbtq-addict",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564104937"
+    },
+    {
+      "name": "Having Fun in Recovery",
+      "model": "/models/shop/pamphlets.glb#having-fun-in-recovery",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564301545"
+    },
+    {
+      "name": "Do’s & Don’ts for 12th Step Calls for Addicts",
+      "model": "/models/shop/pamphlets.glb#dos-and-donts-for-12th-step-calls",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564268777"
+    },
+    {
+      "name": "Anonymity",
+      "model": "/models/shop/pamphlets.glb#anonymity",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453563973865"
+    },
+    {
+      "name": "Too Young to Recover?",
+      "model": "/models/shop/pamphlets.glb#too-young-to-recover",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564629225"
+    },
+    {
+      "name": "12 Principles",
+      "model": "/models/shop/pamphlets.glb#12-principles",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453563777257"
+    },
+    {
+      "name": "HOW (Honesty, Open-Mindedness & Willingness)",
+      "model": "/models/shop/pamphlets.glb#how",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564334313"
+    },
+    {
+      "name": "A Message to the Professionals",
+      "model": "/models/shop/pamphlets.glb#a-message-to-professionals",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453563875561"
+    },
+    {
+      "name": "C.A. Lifeline",
+      "model": "/models/shop/pamphlets.glb#ca-lifeline",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564137705"
+    },
+    {
+      "name": "Being a GSR",
+      "model": "/models/shop/pamphlets.glb#being-a-gsr",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564006633"
+    },
+    {
+      "name": "Our Common Welfare",
+      "model": "/models/shop/pamphlets.glb#our-common-welfare",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564399849"
+    },
+    {
+      "name": "Who is a C.A. Member?",
+      "model": "/models/shop/pamphlets.glb#who-is-a-ca-member",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564760297"
+    },
+    {
+      "name": "Cocaine Anonymous Online Unlimited Seating 24/7/365",
+      "model": "/models/shop/pamphlets.glb#ca-online",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=48453564170473"
+    },
+    {
+      "name": "The Power of PI",
+      "model": "/models/shop/pamphlets.glb#the-power-of-pi",
+      "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=51714968223977"
+    }
+  ],
   "books": [],
   "misc": []
 }

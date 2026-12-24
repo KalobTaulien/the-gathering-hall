@@ -73,8 +73,10 @@ test('walk both flights, browse the shop, inspect the pieces and return to the a
   await page.setViewportSize({ width: 1280, height: 850 });
   await go('Medallions');
   await expect(button(/Pickup · .+ Recovery Medallion/)).toBeVisible();
+  await go('Pamphlets');
+  await expect(button(/Pickup · /)).toBeVisible();
+  await expect(button(/Pickup · Pamphlet preview/)).toHaveCount(0);
   for (const [department, sample] of [
-    ['Pamphlets', 'Pamphlet'],
     ['Books', 'Book'],
     ['Misc items', 'Gift box'],
   ]) {

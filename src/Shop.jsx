@@ -83,7 +83,7 @@ export function ItemView({ selection, world }) {
       <div className="pickup-card">
         <div className="eyebrow">C.A. Shop · {department}</div>
         <h2>{item.name}</h2>
-        <Description text={item.description} />
+        {item.description && <Description text={item.description} />}
         <div className="pickup-buttons">
           <button onClick={() => spin(!spinning)}>
             {spinning ? <Pause size={15} /> : <Play size={15} />}

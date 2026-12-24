@@ -102,16 +102,19 @@ function sampleModel(category, colour) {
   );
 }
 
-function slotsFor(d) {
+// Shelves have room for ten to a row. A department with more than that stands them closer together.
+function slotsFor(d, columns) {
   const slots = [];
+  const spacing = 4.07 / columns;
   for (const y of SHELF_ROWS)
-    for (let col = 0; col < SHELF_COLUMNS; col++) {
+    for (let col = 0; col < columns; col++) {
       slots.push({
         x: d.side * 5.785,
-        z: d.z + d.side * (col - (SHELF_COLUMNS - 1) / 2) * 0.407,
+        z: d.z + d.side * (col - (columns - 1) / 2) * spacing,
         y,
         yaw: (-d.side * pi) / 2,
         scale: 1,
+        spacing,
       });
     }
   for (const j of [-1, 0, 1]) {
@@ -154,7 +157,7 @@ export function buildDisplays(shop, loadModel, products = catalog) {
     shop.add(anchor);
     if (!toggle) anchor.add(model);
     const target = new THREE.Mesh(hitbox, invisible);
-    target.scale.set(0.375, 0.39, 0.33);
+    target.scale.set(Math.min(0.375, slot.spacing ?? 0.375), 0.39, 0.33);
     target.userData = {
       type: 'product',
       item,
@@ -172,10 +175,11 @@ export function buildDisplays(shop, loadModel, products = catalog) {
     return anchor;
   };
   for (const [section, d] of DEPARTMENTS.entries()) {
-    const slots = slotsFor(d);
     const items = products[d.id];
+    const columns = Math.max(SHELF_COLUMNS, Math.ceil(items.length / SHELF_ROWS.length));
+    const slots = slotsFor(d, columns);
     // Products fill the shelves from the top left, and an island features the first three.
-    const itemAt = (i) => items[i % (SHELF_COLUMNS * SHELF_ROWS.length)];
+    const itemAt = (i) => items[i % (columns * SHELF_ROWS.length)];
     slots.forEach((slot, i) => {
       const item = itemAt(i);
       if (!item) return;
@@ -187,7 +191,8 @@ export function buildDisplays(shop, loadModel, products = catalog) {
         )
         .catch((error) => console.error('Could not load shop model', item.model, error));
     });
-    // Samples stand in wherever there is no product yet.
+    // Samples stand in wherever there is no product yet, unless the products filled the usual rows.
+    if (columns > SHELF_COLUMNS) continue;
     const sample = {
       name: samples[d.id] + ' preview',
       description: 'A display sample. The shop collection is coming soon.',
