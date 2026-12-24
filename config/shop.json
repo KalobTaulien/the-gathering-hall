@@ -453,6 +453,43 @@
       "shopifyUrl": "https://shop.ca.org/products/pamphlets?variant=51714968223977"
     }
   ],
-  "books": [],
+  "books": [
+    {
+      "name": "Hope, Faith & Courage Volume 1",
+      "description": "Hope, Faith & Courage Volume I is now available as an eBook on most eBook retail websites.\n\nSoft cover",
+      "model": "/models/shop/books.glb#hope-faith-courage-1",
+      "shopifyUrl": "https://shop.ca.org/products/hope-faith-courage-volume-1"
+    },
+    {
+      "name": "Hope, Faith & Courage Volume 2",
+      "description": "Hope, Faith & Courage Volume 2 is now available as an eBook on most eBook retail websites.\n\nSoft cover",
+      "model": "/models/shop/books.glb#hope-faith-courage-2",
+      "shopifyUrl": "https://shop.ca.org/products/hope-faith-courage-volume-2"
+    },
+    {
+      "name": "A Quiet Peace",
+      "description": "C.A.'s Fellowship Meditation Book\n\nSoftcover",
+      "model": "/models/shop/books.glb#a-quiet-peace",
+      "shopifyUrl": "https://shop.ca.org/products/a-quiet-peace"
+    },
+    {
+      "name": "A Quiet Peace: Commemorative Limited Edition",
+      "description": "Only 1000 copies ever printed.\n\nThe distinctive cover of this beautiful limited edition features textured blue faux leather with silver lettering, as well as silver foil edged pages. The cover opens to an onion skin hand numbered page also includes a white satin ribbon page marker and comes in a handsome raised gloss printed gift/display box.",
+      "model": "/models/shop/books.glb#a-quiet-peace-limited",
+      "shopifyUrl": "https://shop.ca.org/products/a-quiet-peace-commemorative-limited-edition"
+    },
+    {
+      "name": "Twelve-Step Companion Guide",
+      "description": "A collective experience and exercises to enhance your journey.\n\nSoft cover, 8.5\" x 11\"\n\nUpdated and Expanded 2nd Edition.",
+      "model": "/models/shop/books.glb#twelve-step-companion-guide",
+      "shopifyUrl": "https://shop.ca.org/products/twelve-step-companion-guide"
+    },
+    {
+      "name": "Recalling the Early Days of C.A.",
+      "description": "The stories in this book recall the experiences of some early members of Cocaine Anonymous (C.A.) through their eyes and memories. Each member’s unique voice portrays different aspects of the early days of C.A. Paperback book.",
+      "model": "/models/shop/books.glb#recalling-the-early-days",
+      "shopifyUrl": "https://shop.ca.org/products/recalling-the-early-days-of-c-a"
+    }
+  ],
   "misc": []
 }
