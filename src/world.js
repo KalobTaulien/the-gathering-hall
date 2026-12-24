@@ -6,7 +6,15 @@ import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atr
 import { POSTERS, POSTER_SIZE } from '../shared/posters.js';
 import { APP_LINKS } from '../shared/app-links.js';
 import { createGait } from './walk.js';
-import { floorHeight, SHOP_BENCH, SHOP_ENTRY, SHOP_DOOR, STAIR_DOOR } from '../shared/shop.js';
+import { Sounds } from './sounds.js';
+import {
+  areaAt,
+  floorHeight,
+  SHOP_BENCH,
+  SHOP_ENTRY,
+  SHOP_DOOR,
+  STAIR_DOOR,
+} from '../shared/shop.js';
 import { buildExtension } from './shop-space.js';
 import { buildDisplays, Pickup } from './shop-items.js';
 import { makePhoneScreen } from './phone-texture.js';
@@ -321,6 +329,9 @@ function makeFigure(shirt) {
 const SEATED_LIFT = { chair: 0.025, bench: -0.045, shop: 0.02 };
 const benchLift = ({ treeId }) => (treeId === SHOP_BENCH.id ? SEATED_LIFT.shop : SEATED_LIFT.bench);
 
+const WALK_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'];
+const STEP_LENGTH = 1.6; // metres: two steps a second at a walk, three at a run
+
 const chairMaterials = new Map();
 function chairMaterial(source, tint) {
   const key = `${source.name}:${source.name === 'Fabric' ? tint : ''}`;
@@ -385,6 +396,8 @@ export class HallWorld {
     this.atriumSeat = null;
     this.room = null;
     this.inputPaused = false;
+    this.sounds = new Sounds();
+    this.stride = 0;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#e7e8db');
     this.scene.fog = new THREE.Fog('#e7e8db', 38, 85);
@@ -492,6 +505,14 @@ export class HallWorld {
     greeter.position.set(GREETER.x, 0, GREETER.z);
     greeter.rotation.y = Math.PI; // the figure faces -z; turn it toward the atrium
     scene.add(greeter);
+    // Both answer to E or a click. Only the greeter offers a hint; the bell is there to be found.
+    const unseen = new THREE.MeshBasicMaterial({ visible: false });
+    const greeting = box(scene, 1.1, 1.8, 0.44, GREETER.x, 0.9, GREETER.z, unseen);
+    greeting.userData = { type: 'staff', pitch: 0.85 };
+    const bell = box(scene, 0.19, 0.17, 0.19, 0.9, 1.23, -17.85, unseen);
+    bell.userData = { type: 'bell', pitch: 2100 };
+    this.desk = [greeting, bell];
+    this.targets.push(...this.desk);
     // The phone on the desk, facing visitors.
     this.addPhone({ x: 0.3, y: 1.18, z: -17.82, rotationY: 0 });
     for (const tree of ATRIUM_TREES) {
@@ -992,13 +1013,11 @@ export class HallWorld {
       this.keys.add(e.code);
       if (!e.repeat && e.code === 'Space') this.jumpRequested = true;
       if (!e.repeat && e.code === 'KeyE') this.interact();
+      // Footsteps come later, from the animation, when a browser may refuse to start audio.
+      if (!e.repeat && WALK_KEYS.includes(e.code)) this.sounds.start();
       if (!e.repeat && e.code === 'KeyM') this.callbacks.onMute?.();
       if (!e.repeat && e.code === 'KeyF') this.callbacks.onDirectory?.();
-      if (
-        !e.repeat &&
-        this.seated !== null &&
-        ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)
-      )
+      if (!e.repeat && this.seated !== null && WALK_KEYS.includes(e.code))
         this.callbacks.onStand?.();
     };
     this.onKeyUp = (e) => this.keys.delete(e.code);
@@ -1016,7 +1035,7 @@ export class HallWorld {
             (2 * (e.clientX - rect.left)) / rect.width - 1,
             1 - (2 * (e.clientY - rect.top)) / rect.height,
           );
-          const selected = this.extensionTarget(ndc);
+          const selected = this.extensionTarget(ndc) || this.deskTarget(ndc);
           if (selected) this.interact(selected);
           else this.lock();
         }
@@ -1066,6 +1085,7 @@ export class HallWorld {
   enter() {
     this.clearPickup();
     this.active = true;
+    this.sounds.load();
     this.camera.position.set(0, 1.68, 19);
     this.yaw = 0;
     this.pitch = 0;
@@ -1073,7 +1093,10 @@ export class HallWorld {
   navigate(meeting, inside = false) {
     this.clearPickup();
     this.stand();
-    if (inside) this.openDoors.add(meeting.id);
+    if (inside) {
+      this.sounds.start();
+      this.openDoors.add(meeting.id);
+    }
     const s = roomSign(meeting);
     this.camera.position.set(s * (inside ? 7.2 : 3.7), 1.68, meeting.position);
     this.yaw = (-s * Math.PI) / 2;
@@ -1142,6 +1165,30 @@ export class HallWorld {
     const { x, z } = this.camera.position;
     this.camera.position.y = 1.68 + floorHeight(x, z);
   }
+  // Counts the visitor's steps since they were at x, z. Returns how far their view bobs: it is lowest
+  // as a foot lands, which sounds on tile in the atrium and on wood on the stairs and in the shop.
+  stepAlong(x, z) {
+    const p = this.camera.position,
+      walked = this.jumpHeight === 0 ? Math.hypot(p.x - x, p.z - z) : 0;
+    if (!walked) {
+      this.stride = 0.75; // the next foot is about to land
+      return 0;
+    }
+    this.stride += walked / STEP_LENGTH;
+    if (this.stride >= 1) {
+      this.stride %= 1;
+      if (!roomAt(this.meetings, p.x, p.z))
+        this.sounds.step(areaAt(p) === 'atrium' ? 'tile' : 'wood');
+    }
+    return Math.cos(this.stride * Math.PI * 2) * -0.018;
+  }
+  // The handle sounds as a door starts to open, and the latch as it meets its frame.
+  doorSound(door, open, gap) {
+    if (open && !door.ajar) this.sounds.play('door-open');
+    else if (!open && door.ajar && Math.abs(gap) < 0.07) this.sounds.play('door-close');
+    else return;
+    door.ajar = open;
+  }
   goToShopSpot(spot) {
     this.stand();
     this.keys.clear();
@@ -1183,10 +1230,15 @@ export class HallWorld {
     if (z < SHOP_ENTRY || !this.products) return null;
     const hit = this.raycaster.intersectObjects(this.products, false)[0];
     if (hit?.distance < 2.55) return hit.object.userData;
-    const seat =
-      !this.atriumSeat && this.raycaster.intersectObjects(this.extension.seats, false)[0];
-    if (seat && seat.distance < 2.55) return seat.object.userData;
+    const spot =
+      !this.atriumSeat && this.raycaster.intersectObjects(this.extension.spots, false)[0];
+    if (spot && spot.distance < (spot.object.userData.reach ?? 2.55)) return spot.object.userData;
     return null;
+  }
+  deskTarget(ndc) {
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = this.raycaster.intersectObjects(this.desk, false)[0];
+    return hit?.distance < 3 && !this.atriumSeat ? hit.object.userData : null;
   }
   putDown() {
     if (!this.pickup || this.pickup.returning) return;
@@ -1201,6 +1253,13 @@ export class HallWorld {
   }
   interact(target = this.currentTarget) {
     if (!target) return;
+    if (['portal', 'door', 'poster'].includes(target.type)) this.sounds.start();
+    if (target.type === 'bell') return this.sounds.ding(target.pitch);
+    if (target.type === 'staff') {
+      if (!this.sounds.say('Hello there.', target.pitch))
+        this.callbacks.onNotice?.('“Hello there.”');
+      return;
+    }
     if (target.type === 'portal') {
       if (!target.id) return this.callbacks.onNotice?.('The lower level is locked.');
       if (this.openDoors.has(target.id)) {
@@ -1343,7 +1402,8 @@ export class HallWorld {
           const speed = (sprinting ? 4.8 : 3.1) * dt;
           const dx = (-Math.sin(this.yaw) * forward + Math.cos(this.yaw) * right) * speed;
           const dz = (-Math.cos(this.yaw) * forward - Math.sin(this.yaw) * right) * speed;
-          const p = this.camera.position;
+          const p = this.camera.position,
+            { x, z } = p;
           if (canWalk(this.meetings, this.openDoors, p.x + dx, p.z)) p.x += dx;
           if (canWalk(this.meetings, this.openDoors, p.x, p.z + dz)) p.z += dz;
           // A wee hop: only from the ground, with simple gravity.
@@ -1354,9 +1414,7 @@ export class HallWorld {
             this.jumpHeight = Math.max(0, this.jumpHeight + this.jumpVelocity * dt);
             if (this.jumpHeight === 0) this.jumpVelocity = 0;
           }
-          const bob =
-            length > 0 && this.jumpHeight === 0 ? Math.sin(time * (sprinting ? 12 : 9)) * 0.018 : 0;
-          p.y = 1.68 + floorHeight(p.x, p.z) + this.jumpHeight + bob;
+          p.y = 1.68 + floorHeight(p.x, p.z) + this.jumpHeight + this.stepAlong(x, z);
         }
       }
       this.yaw = THREE.MathUtils.euclideanModulo(this.yaw + Math.PI, Math.PI * 2) - Math.PI;
@@ -1441,7 +1499,9 @@ export class HallWorld {
                           : 'Sit under the tree'
                         : target?.type === 'reading'
                           ? 'Sit & read the Big Book'
-                          : '';
+                          : target?.type === 'staff'
+                            ? 'Say hello'
+                            : '';
       if (hint !== this.lastHint) {
         this.lastHint = hint;
         this.callbacks.onHint?.(hint);
@@ -1459,17 +1519,20 @@ export class HallWorld {
       this.extension.furnishShop();
       this.products = buildDisplays(this.extension.shop, loadModel);
     }
-    for (const { id, hinge } of this.extension.doors) {
+    for (const door of this.extension.doors) {
+      const { id, hinge } = door;
       // The shop door stops just short of square, so the leaf stays clear of its frame.
       const open = id === SHOP_DOOR ? -0.12 : 0;
       const goal = this.openDoors.has(id) ? open : -Math.PI / 2;
       hinge.rotation.y = THREE.MathUtils.damp(hinge.rotation.y, goal, 9, dt);
+      this.doorSound(door, this.openDoors.has(id), hinge.rotation.y - goal);
     }
     for (const door of this.doors) {
       const goal = this.openDoors.has(door.meeting.id)
         ? roomSign(door.meeting) * Math.PI * 0.48
         : 0;
       door.hinge.rotation.y = THREE.MathUtils.damp(door.hinge.rotation.y, goal, 8, dt);
+      this.doorSound(door, this.openDoors.has(door.meeting.id), door.hinge.rotation.y - goal);
     }
     for (const avatar of this.avatars.values()) {
       avatar.visible = !this.active || avatar.userData.roomId === this.room;
@@ -1510,6 +1573,7 @@ export class HallWorld {
   }
   dispose() {
     this.clearPickup();
+    this.sounds.dispose();
     cancelAnimationFrame(this.frame);
     this.unlock();
     this.resizeObserver?.disconnect();

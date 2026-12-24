@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { recordSounds, TILE_STEP, WOOD_STEP } from './sounds.js';
 
 test.use({ viewport: { width: 1280, height: 850 }, deviceScaleFactor: 0.8 });
 
@@ -8,6 +9,13 @@ test('walk both flights, browse the shop, inspect the pieces and return to the a
   test.setTimeout(300_000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await recordSounds(page);
+  // Give the browser a voice, and note what is said instead of saying it.
+  await page.addInitScript(() => {
+    window.__spoken = [];
+    speechSynthesis.getVoices = () => [{ name: 'Test', lang: 'en-US' }];
+    speechSynthesis.speak = (line) => window.__spoken.push(line.text);
+  });
   const button = (name) => page.getByRole('button', { name });
   const shot = (name) => page.screenshot({ path: 'test-results/shop-' + name + '.png' });
   const walkUntil = async (locator, key = 'w') => {
@@ -43,6 +51,11 @@ test('walk both flights, browse the shop, inspect the pieces and return to the a
   await walkUntil(button('Shop guide'));
   await page.waitForTimeout(850);
   await shot('overview');
+  // Steps sound on the atrium's tile, then on wood all the way up to the shop.
+  const steps = (await page.evaluate(() => window.__sounds)).filter((sound) =>
+    [TILE_STEP, WOOD_STEP].includes(sound),
+  );
+  expect(steps.filter((step, i) => step !== steps[i - 1])).toEqual([TILE_STEP, WOOD_STEP]);
   const go = async (name) => {
     await button('Shop guide').click();
     await page.getByRole('dialog').getByRole('button', { name }).click();
@@ -106,6 +119,9 @@ test('walk both flights, browse the shop, inspect the pieces and return to the a
   await expect(pickup).toHaveCount(0);
   await go('Shopkeeper');
   await shot('counter');
+  await walkUntil(button('E Say hello'));
+  await page.keyboard.press('e');
+  expect(await page.evaluate(() => window.__spoken)).toEqual(['Hello there.']);
   await go('Stairs to atrium');
   await walkUntil(button('Back to atrium'));
   await walkUntil(page.getByRole('heading', { name: 'Make yourself at home, Taylor.' }));

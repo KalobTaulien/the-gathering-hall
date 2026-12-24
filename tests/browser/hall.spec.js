@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { DOOR_CLOSE, DOOR_OPEN, PAGE_TURN, recordSounds } from './sounds.js';
 
 async function enter(page, name) {
   await page.goto('/');
@@ -106,6 +107,8 @@ test('hallway audio fades, disconnects at distance and reconnects only outside r
     const createGain = AudioContext.prototype.createGain;
     AudioContext.prototype.createGain = function () {
       const node = createGain.call(this);
+      // Joining comes before walking, so the first audio is the voices and any later is footsteps.
+      if (this !== (window.__voices ??= this)) return node;
       window.__gain = node.gain;
       window.__meter = this.createAnalyser();
       node.connect(window.__meter);
@@ -246,6 +249,7 @@ test('the Steps and Traditions posters can be read up close from inside a room',
   test.setTimeout(150_000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await recordSounds(page);
   await enter(page, 'Poster');
   await visit(page, 'A New Day', 'Enter room');
   // The posters hang on the wall to the side of the entrance; turn until one is in the crosshair.
@@ -276,9 +280,27 @@ test('the Steps and Traditions posters can be read up close from inside a room',
   expect(second).not.toBe(first);
   await expect(dialog.getByRole('listitem')).toHaveCount(12);
   await page.screenshot({ path: 'test-results/poster-text.png', animations: 'disabled' });
+  // The room's door opened on the way in, and a page turned for each poster.
+  await expect
+    .poll(() => page.evaluate(() => window.__sounds))
+    .toEqual([DOOR_OPEN, PAGE_TURN, PAGE_TURN]);
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('a door sounds once as it opens and once as it shuts', async ({ page }) => {
+  test.setTimeout(150_000);
+  await recordSounds(page);
+  await enter(page, 'Doors');
+  await visit(page, 'A New Day', 'Go to door');
+  await expect(page.getByRole('button', { name: 'E Open A New Day' })).toBeVisible();
+  const sounds = () => page.evaluate(() => window.__sounds);
+  expect(await sounds()).toEqual([]);
+  await page.keyboard.press('e');
+  await expect.poll(sounds).toEqual([DOOR_OPEN]);
+  await page.keyboard.press('e');
+  await expect.poll(sounds, { timeout: 30_000 }).toEqual([DOOR_OPEN, DOOR_CLOSE]);
 });
 
 test('the phone on the table floats up to show the iOS and Android links', async ({ page }) => {

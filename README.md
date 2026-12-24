@@ -53,6 +53,22 @@ The sofa opposite Misc items seats three. Look at it and press **E** or choose *
 
 Each entry takes a `name`, an optional `description` (blank lines between paragraphs, `## ` headings and `*italics*`), a `model` path such as `/models/shop/book.glb` under `public/`, and an optional HTTPS `shopifyUrl`. The link appears only during Pickup and opens in a new tab. Author models upright facing +Z. The hall centres and scales them to fit. Rebuild the client after changing the catalogue.
 
+## Sound effects
+
+Doors creak open and latch shut, a page turns when you read the Steps or Traditions on a room's wall, and the receptionist and shopkeeper answer **E** with “Hello there.” Your steps sound faintly on the atrium's tile, and on wood on the stairs and in the shop. Meeting rooms stay quiet. The two desk bells ring too, but nothing on screen says so. Only the visitor who causes a sound hears it. Browsers start audio only after a click or key press, so no audio runs until you first walk or use something.
+
+[src/sounds.js](src/sounds.js) plays the recordings in `public/sounds/`, generates the bell, and speaks with a voice from the visitor's own device, so the greeting varies between systems. On a device without voices, it appears as a message instead. To change a sound, replace its WAV file. To change how loud it is, edit `VOLUMES` or `STEP_VOLUME` there. Each floor has four footsteps, played in a random order.
+
+The recordings are cut from two CC0 sets, [Kenney's RPG sounds](https://opengameart.org/content/50-rpg-sound-effects) and [Fantozzi's footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone):
+
+| File in `public/sounds/`               | Made from                                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `door-open.wav`                        | `doorOpen_2`                                                                                                              |
+| `door-close.wav`                       | `doorClose_4`, `metalLatch`                                                                                               |
+| `page-turn.wav`                        | `bookFlip2`                                                                                                               |
+| `step-wood-1.wav` to `step-wood-4.wav` | `footstep00`, `02`, `06`, `07`                                                                                            |
+| `step-tile-1.wav` to `step-tile-4.wav` | Fantozzi's `StoneL1`, `R1`, `L2`, `R2`, shortened, with a higher-pitched `footstep08`, `07`, `00`, `01` and a little echo |
+
 ## Reading beneath the trees
 
 Both atrium trees have wooden circular benches with four reservable places each. Approach a bench and press **E** to sit, then **E** again or **Sit & read** to open the library. The **Read under the trees** shortcut takes you to the nearest unoccupied place. Closing the library keeps you seated. W, the touch movement controls, or **Stand up** returns you to walking. Entering a meeting or disconnecting also releases the reservation. Other guests can see you sitting; your reading selection is not broadcast or persisted.
@@ -269,6 +285,7 @@ shared/atrium.js          Shared tree positions and bench reservations
 src/world.js              Three.js scene, first-person controls, doors, avatars
 src/voice.js              WebRTC audio lifecycle and peer connections
 src/atrium-music.js       Original ambient music and audio lifecycle
+src/sounds.js              Door, page and bell effects, and the staff's greeting
 src/ReadingLibrary.jsx    Searchable official PDF library and viewer
 src/ZoomRoom.jsx          Zoom screen and same-origin frame messaging
 src/zoom-frame.js         Lazy-loaded Zoom SDK in an isolated document

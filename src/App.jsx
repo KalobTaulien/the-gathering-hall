@@ -406,6 +406,7 @@ export default function App() {
           if (roomRef.current !== meeting.id) return;
           setPosterId(id);
           setModal('poster');
+          world.current?.sounds.play('page-turn');
         },
         onPosition: (p) => {
           setPosition(p);
@@ -1365,6 +1366,8 @@ export default function App() {
                 }}
                 onPointerUp={() => {
                   if (world.current) world.current.touchMove = { x: 0, y: 0 };
+                  // For footsteps. Lifting a finger allows a page to start audio; touching down doesn't.
+                  world.current?.sounds.start();
                 }}
                 onPointerCancel={() => {
                   if (world.current) world.current.touchMove = { x: 0, y: 0 };
@@ -1547,7 +1550,10 @@ export default function App() {
           key={posterId}
           poster={POSTERS.find((poster) => poster.id === posterId)}
           other={POSTERS.find((poster) => poster.id !== posterId)}
-          onSwitch={setPosterId}
+          onSwitch={(id) => {
+            setPosterId(id);
+            world.current?.sounds.play('page-turn');
+          }}
           onClose={() => setModal(null)}
         />
       )}

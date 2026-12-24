@@ -13,6 +13,7 @@ const pi = Math.PI;
 const cream = '#fff0cb';
 const pine = '#173e39';
 const brass = '#deb675';
+const KEEPER = { x: 0.48, z: 52.65 };
 
 function painted(width, height, draw) {
   const canvas = document.createElement('canvas');
@@ -298,16 +299,23 @@ export function buildExtension({
     }
   }
   // Only load and texture the fixtures once someone approaches the stairs.
-  // Looking anywhere at the seating nook offers the nearest place on its bench.
+  // Things to use in the shop besides its products. Looking anywhere at the seating nook offers the
+  // nearest place on its bench.
   const unseen = new THREE.MeshBasicMaterial({ visible: false });
-  const seats = SHOP_BENCH.seats.map((offset, index) => {
+  const spots = SHOP_BENCH.seats.map((offset, index) => {
     const width = offset ? 1.4 : 0.72;
     const z = SHOP_BENCH.z + offset * 1.47;
     const target = box(shop, 1.1, 2.3, width, -5.75, 1.15, z, unseen);
     target.userData = { type: 'tree-seat', treeId: SHOP_BENCH.id, index };
     return target;
   });
-  return { shop, targets, seats, doors, furnishShop };
+  // The shopkeeper and the bell, which stand behind and on the counter.
+  const clerk = box(shop, 1.1, 1.8, 0.44, KEEPER.x, 0.9, KEEPER.z, unseen);
+  clerk.userData = { type: 'staff', pitch: 1.05, reach: 3.5 };
+  const bell = box(shop, 0.27, 0.22, 0.27, -1.2, 1.23, 51.44, unseen);
+  bell.userData = { type: 'bell', pitch: 1500 };
+  spots.push(clerk, bell);
+  return { shop, targets, spots, doors, furnishShop };
   function furnishShop() {
     // The walls on the shop side continue past the stair tower.
     for (const s of [-1, 1]) {
@@ -382,7 +390,7 @@ export function buildExtension({
       color: cream,
     });
     const keeper = makeFigure('#286155');
-    keeper.position.set(0.48, 0, 52.65);
+    keeper.position.set(KEEPER.x, 0, KEEPER.z);
     shop.add(keeper);
     // A seating nook and a tree finish the spare bay opposite Misc. The nook stands against the
     // wall, between two posts, and its slatted panel covers the post in the middle.
