@@ -79,6 +79,7 @@ The meeting-room chairs, the atrium tree areas, the meeting-room doors, sconces,
 | [make_lights.py](blender/make_lights.py)             | `public/models/hall-pendant.glb`                                                                         | The atrium's pendant lights: brass canopy, cord with collars, turned finial, a green bell-dome shade with cream lining and brass bands, and a glowing globe.                                                                                                                                                                                                                                             |
 | [make_phone.py](blender/make_phone.py)               | `public/models/phone.glb`, `phone-stand.glb`                                                             | The mobile phone and its walnut dock that stand on every room table and the reception desk. The hall paints the phone's `ScreenFace` (an idle screen, then iOS / Android buttons when it is picked up).                                                                                                                                                                                                  |
 | [make_keytags.py](blender/make_keytags.py)           | `public/models/shop/keytags.glb`                                                                         | Keytags for the shop, modelled from product photographs: newcomer to 20 years, with foil sunk into coloured plastic and the C.A. logo on the back. [outlines.py](blender/outlines.py) traces the logo and sets the lettering.                                                                                                                                                                            |
+| [make_medallions.py](blender/make_medallions.py)     | `public/models/shop/medallions.glb`                                                                      | Medallions for the shop, modelled from product photographs: raised lettering on aged bronze, and one in green enamel. The aging is a texture made by the script.                                                                                                                                                                                                                                         |
 
 To regenerate a model:
 
@@ -98,6 +99,7 @@ blender --background --python blender/make_lights.py -- public/models/hall-penda
 blender --background --python blender/make_phone.py -- public/models blender/phone.blend
 blender --background --python blender/make_shop.py -- public/models blender/shop.blend
 blender --background --python blender/make_keytags.py -- public/ca-logo.png public/models/shop/keytags.glb blender/keytags.blend
+blender --background --python blender/make_medallions.py -- public/ca-logo.png public/models/shop/medallions.glb blender/medallions.blend
 ```
 
 The signs, reception, poster and room scripts share helpers in [blender/common.py](blender/common.py). (The `bpy` pip module works too: `python -m venv .venv && .venv/bin/pip install bpy`, then run the script with that interpreter.)

@@ -163,7 +163,56 @@
       "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451229024489"
     }
   ],
-  "medallions": [],
+  "medallions": [
+    {
+      "name": "1 Year Serenity Prayer Medallion",
+      "description": "A metal coin with the C.A. logo on the front, and the year number with serenity prayer on the back. Available in English from years 1 through 50.",
+      "model": "/models/shop/medallions.glb#serenity-1-year",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-serenity-prayer-metal-coin-english?variant=48451713269993"
+    },
+    {
+      "name": "2 Year Serenity Prayer Medallion",
+      "description": "A metal coin with the C.A. logo on the front, and the year number with serenity prayer on the back. Available in English from years 1 through 50.",
+      "model": "/models/shop/medallions.glb#serenity-2-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-serenity-prayer-metal-coin-english?variant=48451713302761"
+    },
+    {
+      "name": "3 Year Serenity Prayer Medallion",
+      "description": "A metal coin with the C.A. logo on the front, and the year number with serenity prayer on the back. Available in English from years 1 through 50.",
+      "model": "/models/shop/medallions.glb#serenity-3-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-serenity-prayer-metal-coin-english?variant=48451713335529"
+    },
+    {
+      "name": "4 Year Serenity Prayer Medallion",
+      "description": "A metal coin with the C.A. logo on the front, and the year number with serenity prayer on the back. Available in English from years 1 through 50.",
+      "model": "/models/shop/medallions.glb#serenity-4-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-serenity-prayer-metal-coin-english?variant=48451713368297"
+    },
+    {
+      "name": "5 Year Serenity Prayer Medallion",
+      "description": "A metal coin with the C.A. logo on the front, and the year number with serenity prayer on the back. Available in English from years 1 through 50.",
+      "model": "/models/shop/medallions.glb#serenity-5-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-serenity-prayer-metal-coin-english?variant=48451713401065"
+    },
+    {
+      "name": "Principles Medallion",
+      "description": "A metal coin with the C.A. logo on one side and twelve principles of recovery on the other: Honesty, Hope, Faith, Courage, Integrity, Willingness, Humility, Love, Forgiveness, Discipline, Awareness and Service.",
+      "model": "/models/shop/medallions.glb#principles",
+      "shopifyUrl": "https://shop.ca.org/products/metal-coin-principles"
+    },
+    {
+      "name": "Eternally Grateful Medallion",
+      "description": "A metal coin with the C.A. logo on one side and a triple spiral on the other, circled by the words “Eternally Grateful”.",
+      "model": "/models/shop/medallions.glb#eternally-grateful",
+      "shopifyUrl": "https://shop.ca.org/products/metal-coin-eternally-grateful"
+    },
+    {
+      "name": "Eternally Grateful Medallion (Green and Gold)",
+      "description": "The green Eternally Grateful Medallion is a memorial coin.\n\nThese beautiful coins were originally created to commemorate the passing of one of our members, many times gifted to the families. Today they are also carried, as a reminder, by those who know their lives were saved by the CA program.",
+      "model": "/models/shop/medallions.glb#eternally-grateful-green",
+      "shopifyUrl": "https://shop.ca.org/products/eternally-grateful-special-medallion"
+    }
+  ],
   "pamphlets": [],
   "books": [],
   "misc": []

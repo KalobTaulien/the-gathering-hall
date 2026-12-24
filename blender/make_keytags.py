@@ -24,7 +24,7 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import common as c  # noqa: E402
 from mathutils import Vector  # noqa: E402
-from outlines import Lettering, area, circle, fill, trace_image  # noqa: E402
+from outlines import Lettering, area, circle, fill, first_font, trace_image  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1 :]
 logo_path = Path(argv[0]).resolve()
@@ -39,13 +39,6 @@ HOLE_R = 27
 BODY = 20  # half the thickness of the plastic, without the faces
 FACE = 22.6  # half the thickness with them
 DESIGN_Y = 6  # the printed circle sits a touch above the centre
-
-
-def first_font(*paths):
-    for path in paths:
-        if Path(path).exists():
-            return path
-    raise SystemExit(f'None of these fonts are installed: {paths}')
 
 
 c.reset()
@@ -186,28 +179,6 @@ def shell(plastic, foil):
 
 
 # ====================================================================== THE KEYTAGS =====
-made = {}
-
-
-def mesh(name, build, *args):
-    """The parts that `build` makes, joined into one mesh. The same name returns the same mesh."""
-    if name not in made:
-        build(*args)
-        built, c.parts = c.parts, []
-        bpy.ops.object.select_all(action='DESELECT')
-        for obj in built:
-            obj.select_set(True)
-        bpy.context.view_layer.objects.active = built[0]
-        if len(built) > 1:
-            bpy.ops.object.join()
-        joined = bpy.context.active_object
-        bpy.ops.object.origin_set(type='ORIGIN_CURSOR')  # the cursor sits at the world origin
-        made[name] = joined.data
-        made[name].name = name
-        bpy.data.objects.remove(joined)
-    return made[name]
-
-
 tags = []
 
 
@@ -220,9 +191,9 @@ def keytag(name, colours, centre, metal='Nickel'):
     bpy.context.collection.objects.link(root)
     tags.append(root)
     for part in (
-        mesh('-'.join(colours), shell, plastic, foil),
-        mesh(metal, hardware, METAL[metal]),
-        mesh(f'{name}-centre', plate, [circle(149, steps=72)] + centre, plastic),
+        c.shared_mesh('-'.join(colours), shell, plastic, foil),
+        c.shared_mesh(metal, hardware, METAL[metal]),
+        c.shared_mesh(f'{name}-centre', plate, [circle(149, steps=72)] + centre, plastic),
     ):
         obj = bpy.data.objects.new(f'{name}-{part.name}', part)
         obj.parent = root

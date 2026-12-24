@@ -174,6 +174,30 @@ def add_part(obj):
     parts.append(obj)
 
 
+shared = {}
+
+
+def shared_mesh(name, build, *args):
+    """The parts that `build` registers, joined into one mesh for several objects to use. The same
+    name returns the same mesh."""
+    global parts
+    if name not in shared:
+        build(*args)
+        built, parts = parts, []
+        bpy.ops.object.select_all(action='DESELECT')
+        for obj in built:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = built[0]
+        if len(built) > 1:
+            bpy.ops.object.join()
+        joined = bpy.context.active_object
+        bpy.ops.object.origin_set(type='ORIGIN_CURSOR')  # the cursor sits at the world origin
+        shared[name] = joined.data
+        shared[name].name = name
+        bpy.data.objects.remove(joined)
+    return shared[name]
+
+
 def export(path, offset_x=0.0):
     """Join the parts per material, export a GLB, then park the result beside the others so the
     saved .blend shows every model at once."""

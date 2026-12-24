@@ -5,6 +5,7 @@ an outline inside another is a hole, one inside that is solid again, and so on.
 """
 
 import math
+from pathlib import Path
 
 import bmesh
 import bpy
@@ -144,6 +145,13 @@ def embolden(loop, amount):
     return kept
 
 
+def first_font(*paths):
+    for path in paths:
+        if Path(path).exists():
+            return path
+    raise SystemExit(f'None of these fonts are installed: {paths}')
+
+
 class Lettering:
     """Glyph outlines from a font file, scaled so that capitals are 1 unit high."""
 
@@ -202,13 +210,14 @@ class Lettering:
         """How far the pen moves for a character, side bearings included."""
         return self._width(f'H{char}H') - self.pair
 
-    def line(self, text, height, width=None, y=0.0, stretch=1.0):
+    def line(self, text, height, width=None, y=0.0, stretch=1.0, spacing=0.0):
         """A centred line of text, its middle at (0, y). It is squeezed or widened to `width`, or
-        by the factor `stretch` when there is no width."""
+        by the factor `stretch` when there is no width. `spacing` is extra room between letters, as
+        a share of their height."""
         pen, loops = 0.0, []
         for char in text:
             loops += [[(pen + x, y) for x, y in loop] for loop in self.glyph(char)]
-            pen += self.advance(char)
+            pen += self.advance(char) + spacing
         left = min(x for loop in loops for x, _ in loop)
         right = max(x for loop in loops for x, _ in loop)
         scale = width / (right - left) if width else height * stretch
@@ -247,6 +256,20 @@ def circle(radius, center=(0, 0), steps=96):
     ]
 
 
+def rasterize(loops, size, extent):
+    """Which pixels the shape covers, as a size x size array with row 0 at the bottom, for the
+    square reaching `extent` from the origin."""
+    inside = np.zeros((size, size), dtype=bool)
+    centres = ((np.arange(size) + 0.5) / size * 2 - 1) * extent
+    for loop in loops:
+        for (x0, y0), (x1, y1) in zip(loop, loop[1:] + loop[:1]):
+            rows = np.nonzero((centres > min(y0, y1)) & (centres <= max(y0, y1)))[0]
+            if len(rows):
+                crossings = x0 + (centres[rows] - y0) * (x1 - x0) / (y1 - y0)
+                inside[rows] ^= centres[None, :] > crossings[:, None]
+    return inside
+
+
 def filled_area(loops, bevel):
     """The area `fill` should cover: every outline counts for or against, by how many surround it."""
 
@@ -260,8 +283,16 @@ def filled_area(loops, bevel):
     total = 0.0
     for loop in loops:
         depth = sum(inside(loop[0], other) for other in loops if other is not loop)
-        total += abs(area(loop)) * (-1 if depth % 2 else 1)
+        sign = -1 if depth % 2 else 1
+        total += abs(area(loop)) * sign
+        # The bevel takes a strip off every edge. The strips overlap at outward corners, and leave
+        # a gap at inward ones.
         total -= bevel * sum(math.dist(p, q) for p, q in zip(loop, loop[1:] + loop[:1]))
+        winding = math.copysign(sign, area(loop))
+        for a, b, d in zip(loop[-1:] + loop[:-1], loop, loop[1:] + loop[:1]):
+            u, v = (b[0] - a[0], b[1] - a[1]), (d[0] - b[0], d[1] - b[1])
+            turn = math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])
+            total += winding * bevel**2 * math.tan(turn / 2)
     return total
 
 
