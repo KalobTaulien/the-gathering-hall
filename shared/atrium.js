@@ -1,4 +1,4 @@
-import { floorHeight } from './shop.js';
+import { floorHeight, SHOP_BENCH } from './shop.js';
 
 export const ATRIUM_TREES = [
   { id: 'sunlit-tree', name: 'The sunlit tree', x: 0, z: 5.7 },
@@ -16,7 +16,17 @@ export function hallwayGain(a, b) {
   return ((HALLWAY_VOICE_RANGE - distance) / (HALLWAY_VOICE_RANGE - FULL_VOLUME_DISTANCE)) ** 2;
 }
 
+// Seats that a guest reserves outside the meeting rooms: around the trees, and on the bench in the
+// shop, whose ID takes the place of a tree's.
 export function atriumSeatPosition(treeId, index, standing = false) {
+  if (treeId === SHOP_BENCH.id) {
+    if (!Number.isInteger(index) || !(index in SHOP_BENCH.seats)) return null;
+    return {
+      x: SHOP_BENCH.x + (standing ? 0.85 : 0),
+      z: SHOP_BENCH.z + SHOP_BENCH.seats[index],
+      yaw: -Math.PI / 2,
+    };
+  }
   const tree = ATRIUM_TREES.find((item) => item.id === treeId);
   if (!tree || !Number.isInteger(index) || index < 0 || index >= TREE_SEAT_COUNT) return null;
   const angle = Math.PI / 2 - (index * Math.PI) / 2;

@@ -403,7 +403,7 @@ export function createHallServer(config, env = process.env) {
           )
         )
           return ack({
-            error: 'Someone is sitting there. Please choose another place around the tree.',
+            error: 'Someone is sitting there. Please choose another place.',
           });
         guest.atriumSeat = { treeId: data.treeId, index: data.index };
         guest.position = position;

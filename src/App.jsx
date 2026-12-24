@@ -47,7 +47,7 @@ import {
 } from '../shared/atrium.js';
 import { POSTERS } from '../shared/posters.js';
 import { APP_LINKS } from '../shared/app-links.js';
-import { areaAt, FLIGHT_START } from '../shared/shop.js';
+import { areaAt, FLIGHT_START, SHOP_BENCH } from '../shared/shop.js';
 import { ItemView, ShopGuide } from './Shop.jsx';
 
 function occupancy(room) {
@@ -223,6 +223,7 @@ export default function App() {
   const area = room ? 'atrium' : areaAt(position);
   const inShop = area === 'shop';
   const inExtension = area !== 'atrium';
+  const onShopBench = atriumSeat?.treeId === SHOP_BENCH.id;
   const facingStairs =
     !room && position.z >= 17 && Math.abs(position.x) < 2.5 && Math.cos(position.yaw) < -0.74;
   const level =
@@ -499,6 +500,22 @@ export default function App() {
   }
   async function takeTreeSeat(treeId, index) {
     if (!connected || roomRef.current || seatPending.current) return;
+    if (treeId === SHOP_BENCH.id) {
+      // Anywhere on the bench will do, so take the free place nearest the one aimed at.
+      const distance = (place) => Math.abs(place - index);
+      const free = SHOP_BENCH.seats
+        .map((_, place) => place)
+        .filter(
+          (place) =>
+            !guests.some(
+              ({ id, atriumSeat: seat }) =>
+                id !== selfId.current && seat?.treeId === treeId && seat.index === place,
+            ),
+        )
+        .sort((a, b) => distance(a) - distance(b));
+      if (!free.length) return notify('The bench is full just now. Please try again in a moment.');
+      index = free[0];
+    }
     const request = ++seatRequest.current;
     seatPending.current = true;
     setSeating(true);
@@ -966,11 +983,18 @@ export default function App() {
           )}
 
           {atriumSeat && !room && !directory && (
-            <section className="room-panel tree-panel" aria-label="Tree bench controls">
+            <section
+              className="room-panel tree-panel"
+              aria-label={`${onShopBench ? 'Shop' : 'Tree'} bench controls`}
+            >
               <div className="room-type">
                 <Leaf size={15} /> A MOMENT FOR YOURSELF
               </div>
-              <h2>{ATRIUM_TREES.find((tree) => tree.id === atriumSeat.treeId)?.name}</h2>
+              <h2>
+                {onShopBench
+                  ? SHOP_BENCH.name
+                  : ATRIUM_TREES.find((tree) => tree.id === atriumSeat.treeId)?.name}
+              </h2>
               <p>You’ve found a quiet spot. Settle in with the Big Book, one page at a time.</p>
               <button className="primary-button" onClick={openReading}>
                 <BookOpen size={17} />
@@ -1425,7 +1449,7 @@ export default function App() {
           className="reading-modal"
           wide
           title="A quiet moment, a good book."
-          eyebrow="UNDER THE TREES"
+          eyebrow={onShopBench ? 'IN THE C.A. SHOP' : 'UNDER THE TREES'}
           onClose={() => setModal(null)}
         >
           <ReadingLibrary
@@ -1492,9 +1516,9 @@ export default function App() {
               piece and press E for Pickup. Drag to rotate it or press Esc to put it down.
             </p>
             <p>
-              Sit on either tree bench in the atrium, then choose “Sit &amp; read” to browse the Big
-              Book PDFs. Press W or “Stand up” when you’re ready to go. The music button starts a
-              gentle instrumental loop; it pauses inside meetings.
+              Sit on either tree bench in the atrium, or on the sofa in the shop, then choose “Sit
+              &amp; read” to browse the Big Book PDFs. Press W or “Stand up” when you’re ready to
+              go. The music button starts a gentle instrumental loop; it pauses inside meetings.
             </p>
             <div className="soft-note">
               <Headphones size={20} />
@@ -1511,6 +1535,7 @@ export default function App() {
         <Modal title="Shop guide" eyebrow="C.A. Shop · Upper floor" onClose={() => setModal(null)}>
           <ShopGuide
             onVisit={(spot) => {
+              if (atriumSeatRef.current || seatPending.current) stand();
               setModal(null);
               world.current.goToShopSpot(spot);
             }}

@@ -6,7 +6,7 @@ import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atr
 import { POSTERS, POSTER_SIZE } from '../shared/posters.js';
 import { APP_LINKS } from '../shared/app-links.js';
 import { createGait } from './walk.js';
-import { floorHeight, SHOP_ENTRY, SHOP_DOOR, STAIR_DOOR } from '../shared/shop.js';
+import { floorHeight, SHOP_BENCH, SHOP_ENTRY, SHOP_DOOR, STAIR_DOOR } from '../shared/shop.js';
 import { buildExtension } from './shop-space.js';
 import { buildDisplays, Pickup } from './shop-items.js';
 import { makePhoneScreen } from './phone-texture.js';
@@ -158,6 +158,16 @@ function addModel(
           object.material.transparent = true;
           object.material.depthWrite = false;
         }
+        // Leaves are cut out of flat cards. Smooth the cut edges, and keep their partial alpha out
+        // of the canvas, where the page behind it would show through as a pale outline.
+        if (object.material.name === 'Foliage') {
+          object.material.alphaToCoverage = true;
+          object.material.blending = THREE.CustomBlending;
+          object.material.blendSrc = THREE.OneFactor;
+          object.material.blendDst = THREE.ZeroFactor;
+          object.material.blendSrcAlpha = THREE.ZeroFactor;
+          object.material.blendDstAlpha = THREE.OneFactor;
+        }
         if (object.material.name === 'Lamp') {
           object.material.emissive.set('#ffdd8e');
           object.material.emissiveIntensity = 0.9;
@@ -308,7 +318,8 @@ function makeFigure(shirt) {
   return figure;
 }
 // The seated pose is modelled for a seat between the chair cushion and the tree bench in height.
-const SEATED_LIFT = { chair: 0.025, bench: -0.045 };
+const SEATED_LIFT = { chair: 0.025, bench: -0.045, shop: 0.02 };
+const benchLift = ({ treeId }) => (treeId === SHOP_BENCH.id ? SEATED_LIFT.shop : SEATED_LIFT.bench);
 
 const chairMaterials = new Map();
 function chairMaterial(source, tint) {
@@ -1096,7 +1107,11 @@ export class HallWorld {
     this.stand();
     this.atriumSeat = { treeId, index };
     this.seated = `tree:${treeId}:${index}`;
-    this.camera.position.set(position.x, 1.16, position.z);
+    this.camera.position.set(
+      position.x,
+      1.205 + benchLift(this.atriumSeat) + floorHeight(position.x, position.z),
+      position.z,
+    );
     this.yaw = position.yaw;
     this.pitch = 0;
     this.keys.clear();
@@ -1124,7 +1139,8 @@ export class HallWorld {
     }
     this.seated = null;
     this.atriumSeat = null;
-    this.camera.position.y = 1.68;
+    const { x, z } = this.camera.position;
+    this.camera.position.y = 1.68 + floorHeight(x, z);
   }
   goToShopSpot(spot) {
     this.stand();
@@ -1167,6 +1183,9 @@ export class HallWorld {
     if (z < SHOP_ENTRY || !this.products) return null;
     const hit = this.raycaster.intersectObjects(this.products, false)[0];
     if (hit?.distance < 2.55) return hit.object.userData;
+    const seat =
+      !this.atriumSeat && this.raycaster.intersectObjects(this.extension.seats, false)[0];
+    if (seat && seat.distance < 2.55) return seat.object.userData;
     return null;
   }
   putDown() {
@@ -1256,9 +1275,16 @@ export class HallWorld {
       }
       const seated = guest.seat !== null || Boolean(guest.atriumSeat);
       avatar.userData.roomId = guest.roomId;
-      avatar.userData.lift = guest.atriumSeat ? SEATED_LIFT.bench : seated ? SEATED_LIFT.chair : 0;
+      avatar.userData.lift = guest.atriumSeat
+        ? benchLift(guest.atriumSeat)
+        : seated
+          ? SEATED_LIFT.chair
+          : 0;
       avatar.userData.figure.userData.setPose(seated);
-      avatar.userData.label.position.y = seated ? 1.72 : 2.02;
+      // People sit close together on the shop's bench, so their names are smaller there.
+      const onShopBench = guest.atriumSeat?.treeId === SHOP_BENCH.id;
+      avatar.userData.label.scale.setScalar(onShopBench ? 0.5 : 1);
+      avatar.userData.label.position.y = onShopBench ? 1.6 : seated ? 1.72 : 2.02;
       const placed = Boolean(avatar.userData.target);
       this.moveMember(guest.id, guest.position);
       // Someone who has just appeared stands where they are rather than gliding in.
@@ -1410,7 +1436,9 @@ export class HallWorld {
                     : target?.type === 'screen'
                       ? 'Open Zoom meeting'
                       : target?.type === 'tree-seat'
-                        ? 'Sit under the tree'
+                        ? target.treeId === SHOP_BENCH.id
+                          ? 'Sit'
+                          : 'Sit under the tree'
                         : target?.type === 'reading'
                           ? 'Sit & read the Big Book'
                           : '';

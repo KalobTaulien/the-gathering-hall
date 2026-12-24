@@ -17,6 +17,15 @@ export const DEPARTMENTS = [
   { id: 'misc', name: 'Misc items', side: 1, z: 48.6, color: '#63703e' },
 ];
 
+// The seating nook opposite Misc items. The middle of its bench is at x, z; visitors face +x.
+export const SHOP_BENCH = {
+  id: 'shop-bench',
+  name: 'A seat in the shop',
+  x: -5.6,
+  z: 48.48,
+  seats: [-0.72, 0, 0.72],
+};
+
 export function floorHeight(x, z) {
   if (z >= SHOP_ENTRY) return UPPER_FLOOR;
   const progress = Math.min(1, Math.max(0, (z - FLIGHT_START) / FLIGHT_LENGTH));
@@ -37,7 +46,8 @@ const fixtures = [
     [side * 5.89, z, 0.43, 2.24],
     [side * 2.78, z, 0.605, 1.11],
   ]),
-  [-5.63, 48.6, 0.65, 2.1],
+  [-5.79, SHOP_BENCH.z, 0.52, 1.77],
+  [-5.885, SHOP_BENCH.z, 0.42, 2.35],
   [-2.78, 48.6, 0.74, 0.74],
   [0, 51.6, 2.25, 0.6],
   [0.48, 52.65, 0.32, 0.32],

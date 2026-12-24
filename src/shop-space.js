@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   DEPARTMENTS,
+  SHOP_BENCH,
   STAIR_DOOR,
   SHOP_DOOR,
   SHOP_ENTRY,
@@ -297,7 +298,16 @@ export function buildExtension({
     }
   }
   // Only load and texture the fixtures once someone approaches the stairs.
-  return { shop, targets, doors, furnishShop };
+  // Looking anywhere at the seating nook offers the nearest place on its bench.
+  const unseen = new THREE.MeshBasicMaterial({ visible: false });
+  const seats = SHOP_BENCH.seats.map((offset, index) => {
+    const width = offset ? 1.4 : 0.72;
+    const z = SHOP_BENCH.z + offset * 1.47;
+    const target = box(shop, 1.1, 2.3, width, -5.75, 1.15, z, unseen);
+    target.userData = { type: 'tree-seat', treeId: SHOP_BENCH.id, index };
+    return target;
+  });
+  return { shop, targets, seats, doors, furnishShop };
   function furnishShop() {
     // The walls on the shop side continue past the stair tower.
     for (const s of [-1, 1]) {
@@ -374,14 +384,10 @@ export function buildExtension({
     const keeper = makeFigure('#286155');
     keeper.position.set(0.48, 0, 52.65);
     shop.add(keeper);
-    // A small upholstered bench and tree finish the spare bay opposite Misc.
-    box(shop, 1.13, 0.4, 4, -5.68, 0.22, 48.6, timber);
-    box(shop, 1.12, 0.17, 3.93, -5.67, 0.5, 48.6, green);
-    box(shop, 0.19, 0.93, 4, -6.1, 0.93, 48.6, green);
-    for (const z of [47.28, 48.6, 49.92])
-      box(shop, 0.25, 0.55, 0.73, -5.85, 0.85, z, honey).rotation.z = -0.18;
-    plaque(shop, 'One day at a time', -6.18, 2.04, 48.6, 3.42, 0.64, pi / 2);
-    addModel(shop, '/models/room-tree.glb', { x: -2.78, z: 48.6 });
+    // A seating nook and a tree finish the spare bay opposite Misc. The nook stands against the
+    // wall, between two posts, and its slatted panel covers the post in the middle.
+    addModel(shop, '/models/shop-nook.glb', { x: -6.3, z: SHOP_BENCH.z, rotationY: pi / 2 });
+    addModel(shop, '/models/shop-tree.glb', { x: -2.78, z: 48.6 });
     for (const [i, d] of DEPARTMENTS.entries()) {
       const yaw = (-d.side * pi) / 2;
       const tint = { Accent: d.color };

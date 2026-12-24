@@ -7,6 +7,7 @@ import { createHallServer } from '../server/app.js';
 import { loadConfig } from '../server/config.js';
 import { ATRIUM_TREES, TREE_SEAT_COUNT, atriumSeatPosition } from '../shared/atrium.js';
 import { canWalk } from '../shared/layout.js';
+import { SHOP_BENCH, SHOP_DOOR, STAIR_DOOR } from '../shared/shop.js';
 
 test('the reading catalog contains all 31 official PDF links with unique IDs', () => {
   const library = JSON.parse(
@@ -38,6 +39,20 @@ test('tree seats surround both trees and standing always clears the bench collis
   assert.equal(atriumSeatPosition('missing-tree', 0), null);
   for (const index of [-1, 4, 1.5, '1', null])
     assert.equal(atriumSeatPosition('sunlit-tree', index), null);
+});
+
+test('the shop bench has its own places, and standing up leads back to the aisle', () => {
+  const doors = new Set([STAIR_DOOR, SHOP_DOOR]);
+  SHOP_BENCH.seats.forEach((_, index) => {
+    const seated = atriumSeatPosition(SHOP_BENCH.id, index);
+    const standing = atriumSeatPosition(SHOP_BENCH.id, index, true);
+    assert.equal(canWalk([], doors, seated.x, seated.z), false);
+    assert.equal(canWalk([], doors, standing.x, standing.z), true);
+    // From every place there is a clear way past the tree and out of the shop.
+    for (let z = standing.z; z > 40; z -= 0.1) assert.ok(canWalk([], doors, standing.x, z));
+  });
+  for (const index of [-1, SHOP_BENCH.seats.length, 0.5, '0', 'length', null])
+    assert.equal(atriumSeatPosition(SHOP_BENCH.id, index), null);
 });
 
 test('tree seats are exclusive, visible to guests, and released on standing, room entry, or disconnect', async (t) => {
@@ -76,6 +91,10 @@ test('tree seats are exclusive, visible to guests, and released on standing, roo
   assert.equal('sessionToken' in seen, false);
   assert.deepEqual(seen.position, atriumSeatPosition(place.treeId, place.index));
   assert.match((await send(bob, 'atrium:seat', place)).error, /Someone is sitting/);
+  const bench = { treeId: SHOP_BENCH.id, index: 0 };
+  assert.deepEqual(await send(bob, 'atrium:seat', bench), { ok: true });
+  assert.deepEqual(server.guests.get(bob.id).position, atriumSeatPosition(bench.treeId, 0));
+  assert.match((await send(alice, 'atrium:seat', bench)).error, /Someone is sitting/);
   assert.deepEqual(await send(alice, 'atrium:seat', place), { ok: true });
   alice.socket.emit('position', { x: 4, z: 19, yaw: 0 });
   await new Promise((resolve) => setTimeout(resolve, 80));

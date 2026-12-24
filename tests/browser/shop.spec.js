@@ -79,6 +79,23 @@ test('walk both flights, browse the shop, inspect the pieces and return to the a
   // The guide faces the middle shelf, which has no books yet and no samples in their place.
   await expect(button(/Pickup · /)).toHaveCount(0);
   await shot('books');
+  // Step sideways from the bookcase to the seating nook, sit, and get up again.
+  await walkUntil(button('E Sit'), 'a');
+  const bench = page.getByRole('region', { name: 'Shop bench controls' });
+  await page.keyboard.press('e');
+  await expect(bench).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'A seat in the shop' })).toBeVisible();
+  await shot('bench');
+  // Reading works here just as it does under the trees.
+  await page.keyboard.press('e');
+  const reading = page.getByRole('dialog', { name: 'A quiet moment, a good book.' });
+  await expect(reading).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(reading).toHaveCount(0);
+  await expect(bench).toBeVisible();
+  await bench.getByRole('button', { name: 'Stand up' }).click();
+  await expect(bench).toHaveCount(0);
+  await expect(button('E Sit')).toHaveCount(0);
   await go('Misc items');
   await expect(button('Pickup · Gift box preview')).toBeVisible();
   // Samples are not for sale, so they have no link.
