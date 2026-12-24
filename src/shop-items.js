@@ -5,100 +5,39 @@ import catalog from '../config/shop.json' with { type: 'json' };
 import { DEPARTMENTS, SHELF_COLUMNS, SHELF_ROWS } from '../shared/shop.js';
 
 const pi = Math.PI;
-const colours = ['#226660', '#ba583f', '#ceb174', '#385575', '#773858', '#58673c'];
-const samples = {
-  keytags: 'Keytag',
-  medallions: 'Medallion',
-  pamphlets: 'Pamphlet',
-  books: 'Book',
-  misc: 'Gift box',
+const colours = ['#773858', '#58673c', '#226660', '#ba583f', '#ceb174', '#385575'];
+// Gift boxes stand in for Misc items until it has products of its own.
+const SAMPLED = 'misc';
+const sample = {
+  name: 'Gift box preview',
+  description: 'A display sample. The shop collection is coming soon.',
 };
 
-// Temporary unbranded forms. Merge the details so repeated samples share
-// one draw call per finish. The same geometry comes forward during Pickup.
-function sampleModel(category, colour) {
-  const parts = [];
+// Merge the details so repeated samples share one draw call per finish.
+// The same geometry comes forward during Pickup.
+function giftBox(colour) {
   const gold = '#f6ca7c',
     ivory = '#fff2cf';
-  function piece(geometry, x, y, z, tint, tilt = 0) {
-    geometry.rotateZ(tilt);
-    geometry.translate(x, y, z);
+  const parts = [
+    [0.285, 0.218, 0.26, -0.025, colour, 0.012],
+    [0.299, 0.056, 0.276, 0.105, ivory, 0.009],
+    [0.04, 0.274, 0.279, 0, gold, 0.004],
+    [0.302, 0.274, 0.039, 0, gold, 0.004],
+  ].map(([w, h, d, y, tint, radius]) => {
+    const geometry = new RoundedBoxGeometry(w, h, d, 1, radius).translate(0, y, 0);
     const count = geometry.attributes.position.count;
     const color = new THREE.Color(tint);
     const rgb = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
     for (let i = 0; i < count; i++) rgb.setXYZ(i, color.r, color.g, color.b);
     geometry.setAttribute('color', rgb);
-    parts.push(geometry.index ? geometry.toNonIndexed() : geometry);
-  }
-  function block(w, h, d, x, y, z, tint, r = 0.004, tilt = 0) {
-    const shape =
-      Math.min(w, h, d) <= 0.006
-        ? new THREE.BoxGeometry(w, h, d)
-        : new RoundedBoxGeometry(w, h, d, 1, r);
-    piece(shape, x, y, z, tint, tilt);
-  }
-  function ring(r, t, y, z, tint) {
-    piece(new THREE.TorusGeometry(r, t, 6, 32), 0, y, z, tint);
-  }
-  function sun(y, z, r) {
-    ring(r, 0.0028, y, z, gold);
-    for (let i = 0; i < 12; i++) {
-      const a = (i * pi) / 6;
-      block(
-        0.004,
-        r * 0.39,
-        0.004,
-        -Math.sin(a) * r * 1.41,
-        y + Math.cos(a) * r * 1.41,
-        z,
-        gold,
-        0.001,
-        a,
-      );
-    }
-  }
-  if (category === 'keytags') {
-    block(0.147, 0.253, 0.032, 0, -0.035, 0, colour, 0.015);
-    ring(0.054, 0.008, 0.114, 0, gold);
-    ring(0.012, 0.004, 0.074, 0.016, ivory);
-    sun(-0.031, 0.017, 0.035);
-    block(0.086, 0.004, 0.004, 0, -0.119, 0.017, ivory);
-  } else if (category === 'medallions') {
-    piece(new THREE.CylinderGeometry(0.143, 0.143, 0.027, 64).rotateX(pi / 2), 0, 0, 0, gold);
-    for (const side of [-1, 1]) {
-      const z = side * 0.017;
-      piece(new THREE.CylinderGeometry(0.125, 0.125, 0.008, 64).rotateX(pi / 2), 0, 0, z, colour);
-      ring(0.136, 0.006, 0, z, gold);
-      ring(0.112, 0.003, 0, side * 0.021, ivory);
-      sun(0, side * 0.022, 0.055);
-    }
-  } else if (category === 'misc') {
-    block(0.285, 0.218, 0.26, 0, -0.025, 0, colour, 0.012);
-    block(0.299, 0.056, 0.276, 0, 0.105, 0, ivory, 0.009);
-    block(0.04, 0.274, 0.279, 0, 0, 0, gold);
-    block(0.302, 0.274, 0.039, 0, 0, 0, gold);
-  } else {
-    const book = category === 'books',
-      depth = book ? 0.062 : 0.014;
-    block(0.207, 0.299, depth - 0.006, 0, 0, 0, ivory);
-    for (const s of [-1, 1]) block(0.219, 0.312, 0.006, 0, 0, (s * depth) / 2, colour);
-    block(0.022, 0.312, depth + 0.006, -0.103, 0, 0, colour, 0.006);
-    const z = depth / 2 + 0.004;
-    sun(0.03, z, 0.039);
-    for (const y of [-0.13, -0.084, 0.13]) block(0.173, 0.004, 0.002, 0.004, y, z, gold);
-    if (book)
-      for (const y of [-0.124, -0.102, 0.102, 0.124]) block(0.024, 0.007, 0.07, -0.103, y, 0, gold);
-  }
+    return geometry;
+  });
   const geometry = mergeGeometries(parts);
   geometry.center();
   geometry.computeBoundingBox();
   return new THREE.Mesh(
     geometry,
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.44,
-      metalness: category === 'medallions' ? 0.35 : 0.06,
-    }),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.44, metalness: 0.06 }),
   );
 }
 
@@ -174,7 +113,7 @@ export function buildDisplays(shop, loadModel, products = catalog) {
     targets.push(target);
     return anchor;
   };
-  for (const [section, d] of DEPARTMENTS.entries()) {
+  for (const d of DEPARTMENTS) {
     const items = products[d.id];
     const columns = Math.max(SHELF_COLUMNS, Math.ceil(items.length / SHELF_ROWS.length));
     const slots = slotsFor(d, columns);
@@ -191,16 +130,11 @@ export function buildDisplays(shop, loadModel, products = catalog) {
         )
         .catch((error) => console.error('Could not load shop model', item.model, error));
     });
-    // Samples stand in wherever there is no product yet, unless the products filled the usual rows.
-    if (columns > SHELF_COLUMNS) continue;
-    const sample = {
-      name: samples[d.id] + ' preview',
-      description: 'A display sample. The shop collection is coming soon.',
-    };
+    if (d.id !== SAMPLED) continue;
     colours.forEach((colour, index) => {
-      const batch = slots.filter((_, i) => !itemAt(i) && (i + section) % colours.length === index);
+      const batch = slots.filter((_, i) => !itemAt(i) && i % colours.length === index);
       if (!batch.length) return;
-      const model = sampleModel(d.id, colour);
+      const model = giftBox(colour);
       const instances = new THREE.InstancedMesh(model.geometry, model.material, batch.length);
       instances.castShadow = true;
       shop.add(instances);

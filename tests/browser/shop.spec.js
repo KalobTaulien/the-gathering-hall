@@ -75,14 +75,12 @@ test('walk both flights, browse the shop, inspect the pieces and return to the a
   await expect(button(/Pickup · .+ Recovery Medallion/)).toBeVisible();
   await go('Pamphlets');
   await expect(button(/Pickup · /)).toBeVisible();
-  await expect(button(/Pickup · Pamphlet preview/)).toHaveCount(0);
-  for (const [department, sample] of [
-    ['Books', 'Book'],
-    ['Misc items', 'Gift box'],
-  ]) {
-    await go(department);
-    await expect(button('Pickup · ' + sample + ' preview')).toBeVisible();
-  }
+  await go('Books');
+  // The guide faces the middle shelf, which has no books yet and no samples in their place.
+  await expect(button(/Pickup · /)).toHaveCount(0);
+  await shot('books');
+  await go('Misc items');
+  await expect(button('Pickup · Gift box preview')).toBeVisible();
   // Samples are not for sale, so they have no link.
   await page.keyboard.press('e');
   await expect(pickup).toBeVisible();

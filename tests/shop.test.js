@@ -50,10 +50,17 @@ test('there is room to browse every department without walking through the fixtu
 });
 
 const empty = Object.fromEntries(DEPARTMENTS.map(({ id }) => [id, []]));
-test('every shelf and island piece can be targeted from a walkable position', () => {
+const box = () => new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.32, 0.05));
+const stock = (count) =>
+  Array.from({ length: count }, (_, i) => ({ name: 'Product ' + i, model: '/p.glb' }));
+
+test('every shelf and island piece can be targeted from a walkable position', async () => {
   const shop = new THREE.Group();
   shop.position.y = UPPER_FLOOR;
-  const targets = buildDisplays(shop, null, empty);
+  const full = Object.fromEntries(DEPARTMENTS.map(({ id }) => [id, stock(30)]));
+  const targets = buildDisplays(shop, async () => box(), full);
+  await Promise.resolve();
+  assert.equal(targets.length, 165);
   shop.updateMatrixWorld();
   for (const target of targets) {
     const centre = target.getWorldPosition(new THREE.Vector3());
@@ -66,15 +73,12 @@ test('every shelf and island piece can be targeted from a walkable position', ()
   }
 });
 
-test('150 shelf positions plus featured islands support Pickup and returning the original', () => {
+test('only Misc items shows samples, which support Pickup and returning the original', () => {
   const shop = new THREE.Group();
   const targets = buildDisplays(shop, null, empty);
-  assert.equal(targets.length, 165);
-  for (const { name } of DEPARTMENTS) {
-    const items = targets.filter((t) => t.userData.department === name);
-    assert.equal(items.filter((t) => Math.abs(t.parent.position.x) > 5).length, 30);
-    assert.equal(items.length, 33);
-  }
+  assert.deepEqual(new Set(targets.map((t) => t.userData.department)), new Set(['Misc items']));
+  assert.equal(targets.filter((t) => Math.abs(t.parent.position.x) > 5).length, 30);
+  assert.equal(targets.length, 33);
   const mesh = shop.children.find((c) => c.isInstancedMesh);
   const before = mesh.instanceMatrix.array.slice();
   const pickup = new Pickup(targets[0].userData, new THREE.PerspectiveCamera(64, 1));
@@ -93,38 +97,35 @@ test('150 shelf positions plus featured islands support Pickup and returning the
   assert.deepEqual(mesh.instanceMatrix.array, before);
 });
 
-test('a product takes the first shelf place and island, and samples fill the rest', async () => {
+test('a product takes the first shelf place and island, and gift boxes fill the rest of Misc items', async () => {
   const shop = new THREE.Group();
   const item = {
-    name: 'Test book',
+    name: 'Test product',
     description: 'A test description',
-    model: '/models/book.glb',
-    shopifyUrl: 'https://example.org/books',
+    model: '/models/product.glb',
+    shopifyUrl: 'https://example.org/product',
   };
   const source = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 0.3));
-  const targets = buildDisplays(shop, async () => source, { ...empty, books: [item] });
+  const targets = buildDisplays(shop, async () => source, { ...empty, misc: [item] });
   await Promise.resolve();
-  const shelved = targets.filter((t) => t.userData.department === 'Books');
+  const shelved = targets.filter((t) => t.userData.department === 'Misc items');
   assert.equal(shelved.length, 33);
   const places = new Set(shelved.map((t) => t.parent.position.toArray().join()));
   assert.equal(places.size, 33, 'every place holds exactly one thing');
-  const books = shelved.filter((t) => t.userData.item === item);
-  assert.equal(books.length, 2);
-  // Books are on the left-hand wall, where the first place is the one furthest from the door.
-  assert.equal(books[0].parent.position.z, Math.max(...shelved.map((t) => t.parent.position.z)));
-  assert.equal(books[0].parent.position.y, Math.max(...shelved.map((t) => t.parent.position.y)));
-  const model = books[0].userData.model;
+  const placed = shelved.filter((t) => t.userData.item === item);
+  assert.equal(placed.length, 2);
+  // Misc items is on the right-hand wall, where the first place is the one nearest the door.
+  assert.equal(placed[0].parent.position.z, Math.min(...shelved.map((t) => t.parent.position.z)));
+  assert.equal(placed[0].parent.position.y, Math.max(...shelved.map((t) => t.parent.position.y)));
+  const model = placed[0].userData.model;
   assert.equal(new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y, 0.32);
-  books[0].userData.toggle(false);
+  placed[0].userData.toggle(false);
   assert.equal(model.visible, false);
-  assert.equal(books[1].userData.model.visible, true);
+  assert.equal(placed[1].userData.model.visible, true);
 });
 
 test('a department with more than 30 products makes its rows longer', async () => {
-  const products = Array.from({ length: 32 }, (_, i) => ({
-    name: 'Pamphlet ' + i,
-    model: '/p.glb',
-  }));
+  const products = stock(32);
   const source = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.01));
   const shop = new THREE.Group();
   const targets = buildDisplays(shop, async () => source, { ...empty, pamphlets: products });
@@ -133,7 +134,7 @@ test('a department with more than 30 products makes its rows longer', async () =
   const stocked = targets.filter((t) => t.userData.department === 'Pamphlets');
   const shelved = stocked.filter((t) => Math.abs(t.parent.position.x) > 5);
   assert.deepEqual(new Set(shelved.map((t) => t.userData.item)), new Set(products));
-  assert.equal(shelved.length, 32, 'no samples among them');
+  assert.equal(shelved.length, 32);
   assert.equal(stocked.length, 35);
   const boxes = shelved.map((t) => new THREE.Box3().setFromObject(t).expandByScalar(-1e-6));
   boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => assert.ok(!a.intersectsBox(b))));
