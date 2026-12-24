@@ -179,8 +179,12 @@ export function buildDisplays(shop, loadModel, products = catalog) {
     slots.forEach((slot, i) => {
       const item = itemAt(i);
       if (!item) return;
-      loadModel(item.model)
-        .then((source) => makeSpot(slot, d, item, fitted(source)))
+      // One file can hold a whole range of products: `file.glb#name` picks an object in it.
+      const [file, name] = item.model.split('#');
+      loadModel(file)
+        .then((source) =>
+          makeSpot(slot, d, item, fitted(name ? source.getObjectByName(name) : source)),
+        )
         .catch((error) => console.error('Could not load shop model', item.model, error));
     });
     // Samples stand in wherever there is no product yet.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import catalog from '../config/shop.json' with { type: 'json' };
 import { canWalk } from '../shared/layout.js';
@@ -124,7 +124,14 @@ test('every product in the catalogue has a model file and a valid shop link', ()
   for (const { id } of DEPARTMENTS)
     for (const item of catalog[id]) {
       assert.ok(item.name && item.description);
-      assert.ok(existsSync(new URL('../public' + item.model, import.meta.url)), item.model);
+      const [file, name] = item.model.split('#');
+      const glb = readFileSync(new URL('../public' + file, import.meta.url));
+      const { nodes } = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+      if (name)
+        assert.ok(
+          nodes.some((node) => node.name === name),
+          item.model,
+        );
       if (item.shopifyUrl) assert.equal(new URL(item.shopifyUrl).protocol, 'https:');
     }
 });

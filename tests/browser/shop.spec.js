@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test.use({ viewport: { width: 1280, height: 850 }, deviceScaleFactor: 0.8 });
 
-test('walk both flights, browse the shop, inspect a sample and return to the atrium', async ({
+test('walk both flights, browse the shop, inspect the pieces and return to the atrium', async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -48,12 +48,15 @@ test('walk both flights, browse the shop, inspect a sample and return to the atr
     await page.getByRole('dialog').getByRole('button', { name }).click();
   };
   await go(/Keytags/);
-  await expect(button(/Pickup · Keytag preview/)).toBeVisible();
+  await expect(button(/Pickup · \d+ Year Keytag/)).toBeVisible();
   await shot('shelves');
   await page.keyboard.press('e');
   const pickup = page.getByRole('dialog', { name: /Pickup/ });
   await expect(pickup).toBeVisible();
-  await expect(pickup.getByRole('link')).toHaveCount(0);
+  await expect(pickup.getByRole('link', { name: 'View on Shopify' })).toHaveAttribute(
+    'href',
+    /^https:\/\/shop\.ca\.org\/products\//,
+  );
   await button('Pause spin').click();
   await page.waitForTimeout(1550);
   await shot('pickup');
@@ -77,6 +80,12 @@ test('walk both flights, browse the shop, inspect a sample and return to the atr
     await go(department);
     await expect(button('Pickup · ' + sample + ' preview')).toBeVisible();
   }
+  // Samples are not for sale, so they have no link.
+  await page.keyboard.press('e');
+  await expect(pickup).toBeVisible();
+  await expect(pickup.getByRole('link')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(pickup).toHaveCount(0);
   await go('Shopkeeper');
   await shot('counter');
   await go('Stairs to atrium');

@@ -3,20 +3,164 @@
     {
       "name": "Newcomer Keytag",
       "description": "## Newcomer Chip\n\nWelcome to a new beginning. The CA *Newcomer Keytag* is more than just a keychain—it's a symbol of your first courageous step toward a life of freedom and hope. Often referred to as the *newcomer chip*, this tag represents the moment you surrendered to the program and chose recovery over chaos.\n\nDesigned to be simple, strong, and meaningful, this keytag is given with love and support from the fellowship—reminding you that you never have to walk this path alone. It’s a warm, tangible welcome into Cocaine Anonymous, a token that says, *“You are no longer alone.”*\n\nWhether it's your first meeting or your first day clean, this keytag honors that powerful choice: to show up, to surrender, and to stay.",
-      "model": "/models/shop/newcomer-keytag.glb",
+      "model": "/models/shop/keytags.glb#newcomer",
       "shopifyUrl": "https://shop.ca.org/products/newcomer-keytags"
     },
     {
       "name": "1 Week Keytag",
       "description": "A white and green keytag that marks one week in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
-      "model": "/models/shop/1-week-keytag.glb",
+      "model": "/models/shop/keytags.glb#1-week",
       "shopifyUrl": "https://shop.ca.org/products/1-week-keytags"
     },
     {
       "name": "30 Day Keytag",
       "description": "A white and blue keytag that marks 30 days in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
-      "model": "/models/shop/30-day-keytag.glb",
+      "model": "/models/shop/keytags.glb#30-days",
       "shopifyUrl": "https://shop.ca.org/products/30-days-keytags"
+    },
+    {
+      "name": "60 Day Keytag",
+      "description": "A red and gold keytag that marks 60 days in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#60-days",
+      "shopifyUrl": "https://shop.ca.org/products/60-days-keytags"
+    },
+    {
+      "name": "90 Day Keytag",
+      "description": "A blue and gold keytag that marks 90 days in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#90-days",
+      "shopifyUrl": "https://shop.ca.org/products/90-day-keytags"
+    },
+    {
+      "name": "6 Month Keytag",
+      "description": "A yellow and gold keytag that marks six months in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#6-months",
+      "shopifyUrl": "https://shop.ca.org/products/6-month-keytags"
+    },
+    {
+      "name": "9 Month Keytag",
+      "description": "A green and gold keytag that marks nine months in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#9-months",
+      "shopifyUrl": "https://shop.ca.org/products/9-month-keytags"
+    },
+    {
+      "name": "1 Year Keytag",
+      "description": "A black and gold keytag that marks one year in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#1-year",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451222569193"
+    },
+    {
+      "name": "2 Year Keytag",
+      "description": "A black and gold keytag that marks two years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#2-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228467433"
+    },
+    {
+      "name": "3 Year Keytag",
+      "description": "A black and gold keytag that marks three years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#3-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228500201"
+    },
+    {
+      "name": "4 Year Keytag",
+      "description": "A black and gold keytag that marks four years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#4-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228532969"
+    },
+    {
+      "name": "5 Year Keytag",
+      "description": "A black and gold keytag that marks five years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#5-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228565737"
+    },
+    {
+      "name": "6 Year Keytag",
+      "description": "A black and gold keytag that marks six years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#6-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228598505"
+    },
+    {
+      "name": "7 Year Keytag",
+      "description": "A black and gold keytag that marks seven years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#7-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228631273"
+    },
+    {
+      "name": "8 Year Keytag",
+      "description": "A black and gold keytag that marks eight years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#8-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228664041"
+    },
+    {
+      "name": "9 Year Keytag",
+      "description": "A black and gold keytag that marks nine years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#9-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228696809"
+    },
+    {
+      "name": "10 Year Keytag",
+      "description": "A black and gold keytag that marks ten years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#10-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228729577"
+    },
+    {
+      "name": "11 Year Keytag",
+      "description": "A black and gold keytag that marks eleven years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#11-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451232760041"
+    },
+    {
+      "name": "12 Year Keytag",
+      "description": "A black and gold keytag that marks twelve years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#12-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228762345"
+    },
+    {
+      "name": "13 Year Keytag",
+      "description": "A black and gold keytag that marks thirteen years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#13-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228795113"
+    },
+    {
+      "name": "14 Year Keytag",
+      "description": "A black and gold keytag that marks fourteen years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#14-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228827881"
+    },
+    {
+      "name": "15 Year Keytag",
+      "description": "A black and gold keytag that marks fifteen years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#15-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228860649"
+    },
+    {
+      "name": "16 Year Keytag",
+      "description": "A black and gold keytag that marks sixteen years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#16-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228893417"
+    },
+    {
+      "name": "17 Year Keytag",
+      "description": "A black and gold keytag that marks seventeen years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#17-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228926185"
+    },
+    {
+      "name": "18 Year Keytag",
+      "description": "A black and gold keytag that marks eighteen years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#18-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228958953"
+    },
+    {
+      "name": "19 Year Keytag",
+      "description": "A black and gold keytag that marks nineteen years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#19-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451228991721"
+    },
+    {
+      "name": "20 Year Keytag",
+      "description": "A black and gold keytag that marks twenty years in recovery, with “We’re Here and We’re Free” on the front and the C.A. logo with Hope, Faith and Courage on the back.",
+      "model": "/models/shop/keytags.glb#20-years",
+      "shopifyUrl": "https://shop.ca.org/products/1-to-50-year-keytags-english?variant=48451229024489"
     }
   ],
   "medallions": [],

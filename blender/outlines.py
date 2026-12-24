@@ -202,15 +202,16 @@ class Lettering:
         """How far the pen moves for a character, side bearings included."""
         return self._width(f'H{char}H') - self.pair
 
-    def line(self, text, height, width, y=0.0):
-        """A centred line of text squeezed or stretched to `width`, its middle at (0, y)."""
+    def line(self, text, height, width=None, y=0.0, stretch=1.0):
+        """A centred line of text, its middle at (0, y). It is squeezed or widened to `width`, or
+        by the factor `stretch` when there is no width."""
         pen, loops = 0.0, []
         for char in text:
             loops += [[(pen + x, y) for x, y in loop] for loop in self.glyph(char)]
             pen += self.advance(char)
         left = min(x for loop in loops for x, _ in loop)
         right = max(x for loop in loops for x, _ in loop)
-        scale = width / (right - left)
+        scale = width / (right - left) if width else height * stretch
         return [[((x - (left + right) / 2) * scale, (ly - 0.5) * height + y) for x, ly in loop] for loop in loops]
 
     def arc(self, text, height, radius, start, end, stretch=1.0):
