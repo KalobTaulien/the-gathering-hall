@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1260" viewBox="0 0 900 1260">
+<defs>
+<clipPath id="screen"><rect x="-172" y="-300" width="344" height="600" rx="41"/></clipPath>
+<g id="pin"><path d="M0 88Q-59 24-59-9a59 59 0 0 1 118 0Q59 24 0 88" fill="#dd522f"/><circle cy="-10" r="24" fill="#fff2cb"/></g>
+</defs>
+<rect width="900" height="1260" fill="#203552"/>
+<circle cx="450" cy="461" r="348" fill="#f5b85d"/>
+<g fill="none" stroke="#fde2aa" stroke-width="3"><circle cx="450" cy="461" r="316"/><circle cx="450" cy="461" r="333"/><rect x="24" y="24" width="852" height="1212"/></g>
+<g transform="translate(450 455) rotate(12)">
+<rect x="-187" y="-314" width="389" height="647" rx="58" fill="#8e542f"/>
+<rect x="-188" y="-316" width="376" height="632" rx="55" fill="#172333"/>
+<g clip-path="url(#screen)">
+<path fill="#ede3c3" d="M-180-300h360v600h-360Z"/><path fill="#91b38d" d="M-180-180H28V-20h-208Zm224 280h147v180H44z"/>
+<path d="M-200 220Q38 210-35 72T190-168" stroke="#71aab4" stroke-width="53" fill="none"/>
+<path stroke="white" stroke-width="17" d="M-200-165h410M-180-60h380M-184 80h410M-200 220h440M-119-300v677M26-311v666M116-315v622"/>
+<path d="M-115 155V75H25V-19" fill="none" stroke="#304866" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 24"/>
+<use href="#pin" transform="translate(25 -78) scale(1.25)"/>
+<circle cx="-115" cy="155" r="23" stroke="#fff" stroke-width="8" fill="#2e6579"/>
+</g><rect x="-56" y="-284" width="112" height="25" rx="13" fill="#172333"/></g>
+<g fill="#fff0cd" text-anchor="middle"><text x="450" y="107" font-family="sans-serif" font-size="30" letter-spacing="7">FIND A MEETING NEAR YOU</text>
+<text x="450" y="922" font-family="Georgia,serif" font-size="83">C.A. Meeting</text>
+<text x="450" y="1040" font-family="Georgia,serif" font-size="120">Finder</text>
+<rect x="133" y="1093" width="634" height="84" rx="42" fill="#ffca76"/>
+<text x="450" y="1148" font-family="sans-serif" font-size="36" fill="#192e49">Get the app for iOS or Android</text></g>
+</svg>

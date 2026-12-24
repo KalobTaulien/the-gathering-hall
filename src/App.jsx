@@ -1,3 +1,5 @@
+import { BACK_ROW } from '../shared/basement.js';
+import { BasementNav, GalleryGuide, GalleryPoster, SpeakerAudio } from './Basement.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import {
@@ -222,6 +224,19 @@ export default function App() {
   const room = meetings.find((m) => m.id === roomId);
   const area = room ? 'atrium' : areaAt(position);
   const inShop = area === 'shop';
+  const inSpeaker = area === 'speaker';
+  const basement = inSpeaker || area === 'gallery';
+  const onBackRow = atriumSeat?.treeId === BACK_ROW;
+  const locationName = inSpeaker
+    ? 'Speaker meeting'
+    : basement
+      ? 'Lower hall'
+      : inShop
+        ? 'C.A. Shop'
+        : area === 'lower'
+          ? 'Lower level'
+          : 'Shop stairs';
+  const resumeHallway = useRef(false);
   const inExtension = area !== 'atrium';
   const onShopBench = atriumSeat?.treeId === SHOP_BENCH.id;
   const facingStairs =
@@ -229,7 +244,7 @@ export default function App() {
   const level =
     inShop || area === 'upper'
       ? 'UPPER FLOOR'
-      : area === 'lower'
+      : basement || area === 'lower'
         ? 'LOWER FLOOR'
         : area === 'stairs'
           ? 'STAIRWELL'
@@ -402,6 +417,10 @@ export default function App() {
         },
         onPhoneView: setPhoneOpen,
         onPickup: setPickup,
+        onGalleryPoster: (poster) => {
+          setPosterId(poster.id);
+          setModal('galleryPoster');
+        },
         onPoster: (meeting, id) => {
           if (roomRef.current !== meeting.id) return;
           setPosterId(id);
@@ -446,11 +465,26 @@ export default function App() {
   }, [chair, isChair, moderator, isModerator, modal, requester, voiceRequest, voiceState.muted]);
 
   useEffect(() => {
-    music.current?.setPlaying(musicEnabled && entered && connected && !roomId).catch((error) => {
-      setMusicEnabled(false);
-      notify(error.message || 'Music could not start. Please try again.');
-    });
-  }, [musicEnabled, entered, connected, roomId]);
+    if (!entered || !connected || roomId) {
+      resumeHallway.current = false;
+    } else if (inSpeaker) {
+      setToast('');
+      resumeHallway.current = voice.current?.connected;
+      voice.current?.leave();
+    } else if (resumeHallway.current) {
+      resumeHallway.current = false;
+      voice.current?.join(null, true);
+    }
+  }, [inSpeaker, entered, connected, roomId]);
+
+  useEffect(() => {
+    music.current
+      ?.setPlaying(musicEnabled && entered && connected && !roomId && !inSpeaker)
+      .catch((error) => {
+        setMusicEnabled(false);
+        notify(error.message || 'Music could not start. Please try again.');
+      });
+  }, [musicEnabled, entered, connected, roomId, inSpeaker]);
 
   async function switchRoom(id) {
     if (roomRef.current === id) return;
@@ -596,6 +630,7 @@ export default function App() {
     return room ? 'Muted' : 'Unmute';
   }
   function toggleAudio() {
+    if (inSpeaker) return;
     if (!connected || joiningRoom || voiceState.status === 'connecting') return;
     if (room?.zoomId) {
       setModal('zoom');
@@ -640,6 +675,11 @@ export default function App() {
     if (!inside && world.current)
       notify(`You’re outside ${meeting.name}. Press E to open the door, then walk inside.`);
   }
+  function visitBasement(spot) {
+    if (atriumSeatRef.current || seatPending.current) stand();
+    setModal(null);
+    world.current.goToBasementSpot(spot);
+  }
   function leaveRoom() {
     switchRoom(null);
     world.current?.lobby();
@@ -654,6 +694,7 @@ export default function App() {
     enteredRef.current = false;
     roomRef.current = null;
     setEntered(false);
+    setPosition({ x: 0, z: 19, yaw: 0 });
     setRoomId(null);
     setDirectory(false);
     setModal(null);
@@ -722,7 +763,7 @@ export default function App() {
           {entered ? (
             <span className="location-chip">
               <MapPin size={14} />
-              {room ? room.name : inShop ? 'C.A. Shop' : inExtension ? 'Shop stairs' : 'The Atrium'}
+              {room ? room.name : inExtension ? locationName : 'The Atrium'}
               <span className="chip-divider" />
               {level}
             </span>
@@ -859,10 +900,13 @@ export default function App() {
       {entered && (
         <>
           {inExtension && !directory && (
-            <section className="shop-location" aria-label="Shop navigation">
+            <section
+              className={basement ? 'shop-location basement-nav' : 'shop-location'}
+              aria-label={basement ? 'Basement navigation' : 'Shop navigation'}
+            >
               <div>
                 <span className="eyebrow">{level}</span>
-                <h1>{inShop ? 'C.A. Shop' : area === 'lower' ? 'Lower level' : 'Shop stairs'}</h1>
+                <h1>{locationName}</h1>
               </div>
               {area === 'stairs' && position.z < FLIGHT_START && (
                 <>
@@ -872,7 +916,18 @@ export default function App() {
                   </button>
                 </>
               )}
-              {inShop ? (
+              {basement ? (
+                <BasementNav
+                  area={area}
+                  visit={visitBasement}
+                  guests={guests}
+                  seated={onBackRow}
+                  stand={stand}
+                  sit={takeTreeSeat}
+                  disabled={!connected || seating}
+                  guide={() => setModal('gallery')}
+                />
+              ) : inShop ? (
                 <button onClick={() => setModal('shop')}>
                   <Store size={16} />
                   Shop guide
@@ -927,7 +982,7 @@ export default function App() {
                     >
                       <Store size={18} />
                       <span>
-                        C.A. Shop<small>Go to the stairs</small>
+                        C.A. Shop &amp; speaker meeting<small>Go to the stairs</small>
                       </span>
                       <ChevronRight size={18} />
                     </button>
@@ -949,7 +1004,7 @@ export default function App() {
               </div>
             </>
           )}
-          <div className={`crosshair ${locked || inShop ? 'visible' : ''}`} />
+          <div className={`crosshair ${locked || inShop || basement ? 'visible' : ''}`} />
           {pickup && <ItemView selection={pickup} world={world.current} />}
           {phoneOpen && (
             <>
@@ -983,7 +1038,7 @@ export default function App() {
             </button>
           )}
 
-          {atriumSeat && !room && !directory && (
+          {atriumSeat && !onBackRow && !room && !directory && (
             <section
               className="room-panel tree-panel"
               aria-label={`${onShopBench ? 'Shop' : 'Tree'} bench controls`}
@@ -1285,58 +1340,64 @@ export default function App() {
                 : 'Reconnecting…'}
             </div>
             <div className="bottom-actions">
-              <button
-                className={musicEnabled && !room ? 'music-on' : ''}
-                onClick={toggleMusic}
-                aria-label={`Turn atrium music ${musicEnabled ? 'off' : 'on'}`}
-                aria-pressed={musicEnabled}
-                disabled={(!connected || Boolean(room)) && !musicEnabled}
-                title={room ? 'Music pauses in meeting rooms' : 'Gentle atrium music'}
-              >
-                <Music2 size={17} />
-                <span>{musicEnabled ? (room ? 'Music paused' : 'Music on') : 'Music off'}</span>
-              </button>
-              <button
-                className={micOn ? 'speaking' : ''}
-                onClick={toggleAudio}
-                disabled={
-                  joiningRoom ||
-                  !connected ||
-                  voiceState.status === 'connecting' ||
-                  (forceMuted && inAudio)
-                }
-                title={
-                  !room && !inAudio
-                    ? 'Listen to nearby people. Your mic starts off (M)'
-                    : 'Microphone (M)'
-                }
-              >
-                <AudioIcon size={17} />
-                <span>
-                  {audioLabel()}
-                  {!room && inAudio && (
-                    <small className="nearby-count">{voiceState.nearby} nearby</small>
-                  )}
-                </span>
-              </button>
-              {!room && inAudio && (
+              {inSpeaker ? (
+                entered && connected && <SpeakerAudio />
+              ) : (
                 <>
-                  {voiceState.blockedAudio && (
-                    <button
-                      onClick={() => voice.current.resumeAudio()}
-                      title="Enable audio playback"
-                    >
-                      <Volume2 size={17} />
-                      Enable sound
-                    </button>
-                  )}
                   <button
-                    onClick={() => voice.current.leave()}
-                    title="Disconnect hallway audio"
-                    aria-label="Disconnect hallway audio"
+                    className={musicEnabled && !room ? 'music-on' : ''}
+                    onClick={toggleMusic}
+                    aria-label={`Turn atrium music ${musicEnabled ? 'off' : 'on'}`}
+                    aria-pressed={musicEnabled}
+                    disabled={(!connected || Boolean(room)) && !musicEnabled}
+                    title={room ? 'Music pauses in meeting rooms' : 'Gentle atrium music'}
                   >
-                    <VolumeX size={17} />
+                    <Music2 size={17} />
+                    <span>{musicEnabled ? (room ? 'Music paused' : 'Music on') : 'Music off'}</span>
                   </button>
+                  <button
+                    className={micOn ? 'speaking' : ''}
+                    onClick={toggleAudio}
+                    disabled={
+                      joiningRoom ||
+                      !connected ||
+                      voiceState.status === 'connecting' ||
+                      (forceMuted && inAudio)
+                    }
+                    title={
+                      !room && !inAudio
+                        ? 'Listen to nearby people. Your mic starts off (M)'
+                        : 'Microphone (M)'
+                    }
+                  >
+                    <AudioIcon size={17} />
+                    <span>
+                      {audioLabel()}
+                      {!room && inAudio && (
+                        <small className="nearby-count">{voiceState.nearby} nearby</small>
+                      )}
+                    </span>
+                  </button>
+                  {!room && inAudio && (
+                    <>
+                      {voiceState.blockedAudio && (
+                        <button
+                          onClick={() => voice.current.resumeAudio()}
+                          title="Enable audio playback"
+                        >
+                          <Volume2 size={17} />
+                          Enable sound
+                        </button>
+                      )}
+                      <button
+                        onClick={() => voice.current.leave()}
+                        title="Disconnect hallway audio"
+                        aria-label="Disconnect hallway audio"
+                      >
+                        <VolumeX size={17} />
+                      </button>
+                    </>
+                  )}
                 </>
               )}
               <button onClick={() => setModal('leave')} title="Leave hall">
@@ -1532,6 +1593,12 @@ export default function App() {
               </span>
             </div>
           </div>
+        </Modal>
+      )}
+      {modal === 'galleryPoster' && <GalleryPoster id={posterId} close={() => setModal(null)} />}
+      {modal === 'gallery' && (
+        <Modal title="Gallery" eyebrow="Lower level" onClose={() => setModal(null)}>
+          <GalleryGuide visit={visitBasement} />
         </Modal>
       )}
       {modal === 'shop' && (

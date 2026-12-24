@@ -558,3 +558,24 @@ test('each sign-in gets a t-shirt colour that everyone sees', async (t) => {
   await guest('Bob');
   assert.equal((await seen)[0].guests.find((g) => g.id === alice.id).shirt, shirt);
 });
+
+test('basement seating is exclusive and the speaker room excludes hallway voice', async (t) => {
+  const { guest, server } = await testHall(t);
+  const a = await guest('Listener'),
+    b = await guest('Next listener');
+  const place = { treeId: 'speaker-back-row', index: 2 };
+  const move = (person, x, z) => person.socket.emit('position', { x, z, yaw: 0, basement: true });
+  move(a, -4.8, 36);
+  move(b, -4.7, 36);
+  await send(a, 'voice:join');
+  await send(b, 'voice:join');
+  assert.ok(server.guests.get(a.id).nearby.has(b.id));
+  assert.ok((await send(a, 'atrium:seat', place)).ok);
+  assert.equal(server.guests.get(a.id).nearby.size, 0);
+  assert.equal(server.guests.get(b.id).nearby.size, 0);
+  assert.match((await send(a, 'voice:join')).error, /speaker meeting/);
+  assert.match((await send(b, 'atrium:seat', place)).error, /sitting/);
+  await send(a, 'atrium:seat', { treeId: null });
+  assert.ok((await send(b, 'atrium:seat', place)).ok);
+  assert.equal(server.guests.get(b.id).position.basement, true);
+});

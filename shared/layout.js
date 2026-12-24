@@ -1,5 +1,5 @@
 import { ATRIUM_TREES, TREE_BENCH_RADIUS } from './atrium.js';
-import { canWalkExtension, SHOP_DOOR, STAIR_DOOR } from './shop.js';
+import { canWalkExtension } from './shop.js';
 
 export const HALL = { minX: -5.8, maxX: 5.8, minZ: -20, maxZ: 22 };
 export const PLAYER_RADIUS = 0.28;
@@ -30,10 +30,9 @@ export function chairPosition(meeting, index) {
     angle: Math.PI / 2 - angle,
   };
 }
-export function canWalk(meetings, openDoors, x, z) {
+export function canWalk(meetings, openDoors, x, z, lower = false) {
   const radius = PLAYER_RADIUS;
-  if (z >= HALL.maxZ - radius)
-    return canWalkExtension(x, z, radius, openDoors.has(STAIR_DOOR), openDoors.has(SHOP_DOOR));
+  if (z >= HALL.maxZ - radius) return canWalkExtension(x, z, radius, openDoors, lower);
   let allowed =
     x > HALL.minX + radius &&
     x < HALL.maxX - radius &&

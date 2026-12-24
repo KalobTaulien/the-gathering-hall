@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1260" viewBox="0 0 900 1260">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ba5635"/><stop offset="1" stop-color="#f7be76"/></linearGradient>
+<pattern id="rays" width="22" height="20" patternUnits="userSpaceOnUse"><path d="M0 3h22" stroke="#fff2c5" stroke-width="2" opacity=".45"/></pattern>
+<g id="column" fill="#fff0cb"><path d="M-36 0h72v12h-5v10h-8l4 186h10v14h-74v-14h10l4-186h-8V12h-5Z"/><path d="M-10 30l-3 170m16-170v170M15 30l3 170" stroke="#be7748" stroke-width="5"/></g>
+</defs>
+<rect width="900" height="1260" fill="#f8e3ba"/>
+<path fill="url(#sky)" d="M72 855V439a378 378 0 0 1 756 0v416Z"/>
+<circle cx="450" cy="473" r="254" fill="#ffeaa7"/>
+<circle cx="450" cy="473" r="254" fill="url(#rays)"/>
+<path d="M72 562l102-74 123 79 257-86 131 33 143-100v430H72Z" fill="#9f5038"/>
+<path d="M72 597l165-60 349 91 242-117v340H72Z" fill="#753e32"/>
+<g fill="#283c38"><path d="M72 721Q224 641 343 692T828 644V855H72Z"/><path d="M178 709V438l272-110 272 110v271Z"/></g>
+<path d="M130 446L450 297l320 149Z" fill="#fff0cb"/><path d="M181 434l269-119 269 119Z" fill="#754432"/>
+<path d="M149 454h602v19H149zm21 252h560v14H170zm-26 19h612v16H144zm-22 21h656v17H122Z" fill="#fce2ac"/>
+<g><use href="#column" x="223" y="478"/><use href="#column" x="314" y="478"/><use href="#column" x="405" y="478"/><use href="#column" x="495" y="478"/><use href="#column" x="586" y="478"/><use href="#column" x="677" y="478"/></g>
+<g text-anchor="middle" font-family="Georgia,serif"><text x="450" y="418" fill="#ffe4b6" font-size="64">C.A.</text>
+<text x="450" y="823" fill="#ffe0a2" font-family="sans-serif" font-size="25" letter-spacing="8">OUR SHARED HISTORY</text>
+<text x="450" y="983" fill="#263b36" font-size="114">C.A. Archives</text>
+<text x="450" y="1058" font-size="40" fill="#754432">Step inside the virtual museum.</text>
+<path d="M120 1100h660" stroke="#ad633e" stroke-width="3"/>
+<text x="450" y="1178" font-family="sans-serif" font-weight="bold" fill="#843727" font-size="46" letter-spacing="3">museum.ca.org</text></g>
+<rect x="24" y="24" width="852" height="1212" fill="none" stroke="#ad633e" stroke-width="4"/>
+</svg>

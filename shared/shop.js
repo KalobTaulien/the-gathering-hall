@@ -1,5 +1,6 @@
-// The extension is continuous with the atrium. The two flights run side by side
-// so floor height is unambiguous for visitors, avatars and proximity audio.
+import { canWalkBasement, BASEMENT_DOOR, BASEMENT_Y, inSpeakerRoom } from './basement.js';
+// The flights run side by side. Beyond the landing the shop and basement
+// share horizontal coordinates, so each position also identifies its floor.
 export const STAIR_DOOR = '@stairs';
 export const SHOP_DOOR = '@shop';
 export const UPPER_FLOOR = 3.6;
@@ -26,13 +27,16 @@ export const SHOP_BENCH = {
   seats: [-0.72, 0, 0.72],
 };
 
-export function floorHeight(x, z) {
+export function floorHeight(x, z, basement = false) {
+  if (basement) return BASEMENT_Y;
   if (z >= SHOP_ENTRY) return UPPER_FLOOR;
   const progress = Math.min(1, Math.max(0, (z - FLIGHT_START) / FLIGHT_LENGTH));
   return progress * UPPER_FLOOR * (x < -1.5 ? -1 : 1);
 }
 
-export function areaAt({ x, z }) {
+export function areaAt(position) {
+  if (position.basement) return inSpeakerRoom(position) ? 'speaker' : 'gallery';
+  const { x, z } = position;
   if (z <= 22.15) return 'atrium';
   if (z >= SHOP_ENTRY) return 'shop';
   if (z < 31) return 'stairs';
@@ -55,13 +59,21 @@ const fixtures = [
   [-4.72, 52.35, 0.77, 0.77],
 ];
 
-export function canWalkExtension(x, z, radius, stairsOpen, shopOpen) {
-  if (z < 22.3 + radius) return stairsOpen && Math.abs(x) < 1.025 - radius;
+// Door swings are local. The server validates the same floor plan without
+// requiring the client to send its door animations.
+export function canWalkExtension(x, z, radius, openDoors = null, lower = false) {
+  const open = (id) => openDoors === null || openDoors.has(id);
+  if (lower && (z >= SHOP_ENTRY || x < -5))
+    return canWalkBasement(x, z, radius, open(BASEMENT_DOOR));
+  if (z < 22.3 + radius) return open(STAIR_DOOR) && Math.abs(x) < 1.025 - radius;
   if (z < SHOP_ENTRY - 0.16 - radius) {
     if (x < -4.5 + radius || x > 1.5 - radius) return false;
     return z < FLIGHT_START - radius || Math.abs(x + 1.5) > radius + 0.15;
   }
-  if (z < SHOP_ENTRY + 0.16 + radius) return shopOpen && Math.abs(x) < 1.025 - radius;
+  if (z < SHOP_ENTRY + 0.16 + radius) {
+    if (z < SHOP_ENTRY && x < -1.5) return open(BASEMENT_DOOR) && Math.abs(x + 3) < 1.025 - radius;
+    return open(SHOP_DOOR) && Math.abs(x) < 1.025 - radius;
+  }
   if (Math.abs(x) > 6.3 - radius || z > SHOP_END - radius) return false;
   return !fixtures.some(
     ([cx, cz, halfWidth, halfDepth]) =>

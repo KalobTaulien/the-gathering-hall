@@ -43,7 +43,7 @@ On touch devices, drag the scene to look and use the onscreen arrows to walk. Th
 
 ## C.A. Shop
 
-Turn around at spawn or choose **C.A. Shop** in the Atrium. Open the door with **E** and walk straight upstairs. The flight on the right goes down one floor to a locked door. The shop and stairs share the Atrium’s proximity audio, including changes in elevation.
+Turn around at spawn or choose **C.A. Shop & speaker meeting** in the Atrium. Open the door with **E** and walk straight upstairs. The flight on the right goes down one floor to the speaker meeting and gallery. The shop and stairs share the Atrium’s proximity audio, including changes in elevation.
 
 Follow the centre aisle to the shopkeeper, or use **Shop guide** to visit a department, the counter or the exit. Click a nearby piece or aim at it and press **E** for **Pickup**. The piece spins in front of you. Drag to turn it by hand, choose **Spin** to resume, or use **Put down**, **E** or **Esc** to return it. Other visitors can still inspect the same piece.
 
@@ -53,9 +53,21 @@ The sofa opposite Misc items seats three. Look at it and press **E** or choose *
 
 Each entry takes a `name`, an optional `description` (blank lines between paragraphs, `## ` headings and `*italics*`), a `model` path such as `/models/shop/book.glb` under `public/`, and an optional HTTPS `shopifyUrl`. The link appears only during Pickup and opens in a new tab. Author models upright facing +Z. The hall centres and scales them to fit. Rebuild the client after changing the catalogue.
 
+## Lower level
+
+Choose **Lower stairs** on the landing, walk down and press **E** to open the lower door. Both branches have tile underfoot.
+
+- **Turn right** for the speaker meeting. Choose **Sit in back row** for an available chair, or aim at a particular back-row chair and press **E**. Each of the six places can be reserved by one visitor. Press a movement key or **Stand up** to get up.
+- **Turn left** for the 25 m gallery. All four doors here are locked. Approach a poster or use **Gallery** to find it, then press **E** or click to read it. Links open in a separate tab. Press **Esc** to return.
+- **Stairs to atrium** turns you toward the way back up.
+
+Hallway voice and atrium music pause inside the speaker meeting. Visitors who had joined hallway audio return to it with their microphone off. A speaker recording plays throughout the meeting at a consistent volume and stops when the visitor leaves.
+
+To start a talk, place an MP3 cleared for public playback at `recordings/speaker.mp3` in the running project. The room is silent without it. The client checks for changes every ten seconds. Replacing or removing the file works without restarting the hall. Listeners join a repeating playback cycle based on the file’s modification time. The server serves the recording at `/api/speaker.mp3`. The file stays out of Git and the frontend build.
+
 ## Sound effects
 
-Doors creak open and latch shut, a page turns when you read the Steps or Traditions on a room's wall, and the receptionist and shopkeeper answer **E** with “Hello there.” Your steps sound faintly on the atrium's tile, and on wood on the stairs and in the shop. Meeting rooms stay quiet. The two desk bells ring too, but nothing on screen says so. Only the visitor who causes a sound hears it. Browsers start audio only after a click or key press, so no audio runs until you first walk or use something.
+Doors creak open and latch shut, a page turns when you read the Steps or Traditions on a room's wall, and the receptionist and shopkeeper answer **E** with “Hello there.” Your steps sound faintly on tile in the atrium and basement, and on wood on the stairs and in the shop. Meeting rooms stay quiet. The two desk bells ring too, but nothing on screen says so. Only the visitor who causes a sound hears it. Browsers start audio only after a click or key press, so no audio runs until you first walk or use something.
 
 [src/sounds.js](src/sounds.js) plays the recordings in `public/sounds/`, generates the bell, and speaks with a voice from the visitor's own device, so the greeting varies between systems. On a device without voices, it appears as a message instead. To change a sound, replace its WAV file. To change how loud it is, edit `VOLUMES` or `STEP_VOLUME` there. Each floor has four footsteps, played in a random order.
 
@@ -121,6 +133,7 @@ blender --background --python blender/make_roof.py -- public/models blender/roof
 blender --background --python blender/make_lights.py -- public/models/hall-pendant.glb blender/lights.blend
 blender --background --python blender/make_phone.py -- public/models blender/phone.blend
 blender --background --python blender/make_shop.py -- public/models blender/shop.blend
+blender --background --python blender/make_lectern.py -- public/models/lectern.glb blender/lectern.blend
 blender --background --python blender/make_shop_tree.py -- public/models/shop-tree.glb blender/shop-tree.blend
 blender --background --python blender/make_shop_nook.py -- public/models/shop-nook.glb blender/shop-nook.blend
 blender --background --python blender/make_keytags.py -- public/ca-logo.png public/models/shop/keytags.glb blender/keytags.blend

@@ -1,3 +1,4 @@
+import { BACK_ROW, inSpeakerRoom, speakerSeat } from './basement.js';
 import { floorHeight, SHOP_BENCH } from './shop.js';
 
 export const ATRIUM_TREES = [
@@ -10,7 +11,12 @@ export const HALLWAY_VOICE_RANGE = 5;
 const FULL_VOLUME_DISTANCE = 1.5;
 
 export function hallwayGain(a, b) {
-  const distance = Math.hypot(a.x - b.x, a.z - b.z, floorHeight(a.x, a.z) - floorHeight(b.x, b.z));
+  if (inSpeakerRoom(a) || inSpeakerRoom(b)) return 0;
+  const distance = Math.hypot(
+    a.x - b.x,
+    a.z - b.z,
+    floorHeight(a.x, a.z, a.basement) - floorHeight(b.x, b.z, b.basement),
+  );
   if (distance <= FULL_VOLUME_DISTANCE) return 1;
   if (distance >= HALLWAY_VOICE_RANGE) return 0;
   return ((HALLWAY_VOICE_RANGE - distance) / (HALLWAY_VOICE_RANGE - FULL_VOLUME_DISTANCE)) ** 2;
@@ -19,6 +25,7 @@ export function hallwayGain(a, b) {
 // Seats that a guest reserves outside the meeting rooms: around the trees, and on the bench in the
 // shop, whose ID takes the place of a tree's.
 export function atriumSeatPosition(treeId, index, standing = false) {
+  if (treeId === BACK_ROW) return speakerSeat(index, standing);
   if (treeId === SHOP_BENCH.id) {
     if (!Number.isInteger(index) || !(index in SHOP_BENCH.seats)) return null;
     return {

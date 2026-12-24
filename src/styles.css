@@ -2790,3 +2790,99 @@ kbd {
     padding: 5px 9px;
   }
 }
+
+/* Basement gallery and meeting */
+.speaker-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #314e44;
+  font-size: 11px;
+}
+.gallery-reader {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.gallery-reader[open] {
+  display: grid;
+  place-items: center;
+}
+.gallery-reader::backdrop {
+  background: rgba(7, 24, 24, 0.78);
+  backdrop-filter: blur(5px);
+}
+.gallery-reader > div {
+  animation: bring-forward 0.38s cubic-bezier(0.2, 0.78, 0.18, 1);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 18px 67px #0007;
+  background: #fffaec;
+  width: min(92vw, 58dvh, 620px);
+}
+.gallery-reader img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.gallery-reader section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  gap: 8px;
+}
+.gallery-reader a,
+.gallery-reader button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: clamp(11px, 1.5vw, 14px);
+  background: #215348;
+  color: white;
+  padding: 11px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+.gallery-reader a {
+  flex: 1;
+  text-align: center;
+}
+.gallery-reader button {
+  background: #eae9de;
+  color: #253a37;
+}
+.gallery-reader a:hover {
+  background: #326754;
+}
+@keyframes bring-forward {
+  from {
+    transform: perspective(800px) translateZ(-1350px) rotateY(-16deg);
+    opacity: 0.15;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery-reader > div {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .speaker-status {
+    font-size: 10px;
+  }
+  .shop-location.basement-nav > div {
+    flex-basis: 100%;
+  }
+  .shop-location.basement-nav .eyebrow {
+    display: none;
+  }
+}

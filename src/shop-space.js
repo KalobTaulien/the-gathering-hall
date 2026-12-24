@@ -1,3 +1,5 @@
+import { BASEMENT_DOOR } from '../shared/basement.js';
+import { tileFloor } from './basement.js';
 import * as THREE from 'three';
 import {
   DEPARTMENTS,
@@ -165,7 +167,6 @@ export function buildExtension({
   const timber = mat('#865735', { map: woodGrain }),
     honey = mat('#cc975f', { map: woodGrain }),
     green = mat('#22534c'),
-    dark = mat('#1a3a36'),
     trim = mat('#e4cda6'),
     glass = new THREE.MeshBasicMaterial({ color: '#e5f2ed' }),
     gold = palette.brass;
@@ -200,7 +201,9 @@ export function buildExtension({
     hinge.position.set(x + 1.025, y, z);
     hinge.rotation.y = -pi / 2;
     stairs.add(hinge);
-    addModel(hinge, '/models/door.glb', { tint: { DoorPaint: id ? '#1e5147' : '#594e47' } });
+    addModel(hinge, '/models/door.glb', {
+      tint: { DoorPaint: id === BASEMENT_DOOR ? '#244451' : '#1e5147' },
+    });
     const target = box(
       stairs,
       2.08,
@@ -216,14 +219,10 @@ export function buildExtension({
     if (id) doors.push({ id, hinge });
     plaque(stairs, label, x, y + 3.45, z - 0.23, 2.27, 0.5);
     if (back) plaque(stairs, back, x, y + 3.45, z + 0.23, 2.27, 0.5, 0);
-    if (!id) {
-      box(stairs, 2.12, 3.02, 0.2, x, y + 1.51, z + 0.15, dark);
-      plaque(stairs, 'LOCKED', x, y + 1.48, z - 0.09, 0.88, 0.22, pi, '#743e30');
-    }
   }
   portal(STAIR_DOOR, 0, 0, 22.15, 'Shop stairs', 'Atrium');
   portal(SHOP_DOOR, 0, UPPER_FLOOR, SHOP_ENTRY, 'C.A. Shop', 'Stairs to atrium');
-  portal(null, -3, -UPPER_FLOOR, SHOP_ENTRY, 'Lower level');
+  portal(BASEMENT_DOOR, -3, -UPPER_FLOOR, SHOP_ENTRY, 'Lower level', 'Stairs to atrium');
   for (const side of [-1, 1]) {
     addModel(stairs, '/models/wall-sconce.glb', {
       x: side * 1.77,
@@ -241,7 +240,7 @@ export function buildExtension({
       0.41,
       pi,
       side > 0 ? pine : '#684436',
-      side > 0 ? 'UP ONE FLOOR' : 'LOCKED',
+      side > 0 ? 'UP ONE FLOOR' : 'SPEAKER MEETING  ·  GALLERY',
     );
   }
   // A landing leads to two parallel runs. One turns the same model 180 degrees.
@@ -252,11 +251,15 @@ export function buildExtension({
   for (const x of [0, -3]) {
     const base = x === 0 ? 3.6 : -3.6;
     // Like the parapet below, the landing ends inside the wall.
-    box(stairs, 3, 0.18, 2.6, x, base - 0.09, 32.3, honey);
-    box(stairs, 1.64, 0.018, 2.58, x, base + 0.009, 32.29, green);
+    if (x === 0) {
+      box(stairs, 3, 0.18, 2.6, x, base - 0.09, 32.3, honey);
+      box(stairs, 1.64, 0.018, 2.58, x, base + 0.009, 32.29, green);
+    } else {
+      tileFloor(stairs, 3, 2.6, x, base, 32.3);
+    }
     for (const s of [-1, 1])
-      box(stairs, 0.45, 4, 0.3, x + s * 1.29, base + 2, SHOP_ENTRY, palette.plaster);
-    box(stairs, 3.05, 1.68, 0.3, x, base + 3.84, SHOP_ENTRY, palette.plaster);
+      box(stairs, 0.435, 4.68, 0.3, x + s * 1.2825, base + 2.34, SHOP_ENTRY, palette.plaster);
+    box(stairs, 2.13, 1.68, 0.3, x, base + 3.84, SHOP_ENTRY, palette.plaster);
     box(stairs, 3, 7.2, 0.24, x, base - 3.69, SHOP_ENTRY, timber);
     const sign = plaque(
       stairs,

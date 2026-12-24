@@ -6,3 +6,4 @@ test-results/
 playwright-report/
 *.blend1
 __pycache__/
+/recordings/speaker.mp3

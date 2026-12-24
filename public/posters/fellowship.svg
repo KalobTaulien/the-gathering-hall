@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1260" viewBox="0 0 900 1260">
+<defs><radialGradient id="g"><stop stop-color="#337e72"/><stop offset="1" stop-color="#123f40"/></radialGradient>
+<path id="star" d="M0-33Q4-4 29 0 4 5 0 33-3 4-29 0-5-4 0-33" fill="#ffcf7b"/></defs>
+<rect width="900" height="1260" fill="url(#g)"/>
+<g fill="none" stroke="#dcb879" stroke-width="4"><rect x="25" y="25" width="850" height="1210"/><rect x="39" y="39" width="822" height="1182" stroke-width="1.5"/>
+<g transform="translate(450 463) rotate(-22)">
+<circle r="298" fill="#215955" stroke="#fff0c5" stroke-width="8"/>
+<ellipse rx="240" ry="298"/><ellipse rx="123" ry="298"/><path d="M0-298v596M-298 0h596M-245-167Q0-218 245-167M-245 167Q0 218 245 167M-286-82Q0-107 286-82M-286 82Q0 107 286 82"/>
+<ellipse rx="409" ry="67" transform="rotate(-9)" stroke="#fff1c8" stroke-width="7"/>
+</g></g>
+<g fill="#ffca72"><circle cx="315" cy="269" r="22"/><circle cx="259" cy="642" r="22"/><circle cx="716" cy="345" r="22"/><circle cx="552" cy="614" r="22"/></g>
+<use href="#star" x="145" y="220"/><use href="#star" x="760" y="690"/><use href="#star" x="788" y="274"/><use href="#star" x="127" y="740"/>
+<g text-anchor="middle" fill="#fff2ce"><text x="450" y="116" font-family="sans-serif" font-size="36" letter-spacing="7">COCAINE ANONYMOUS</text>
+<text x="450" y="956" font-family="Georgia,serif" font-size="214" >ca.org</text>
+<text x="450" y="1072" font-family="Georgia,serif" font-size="51">A fellowship around the world.</text>
+<text x="450" y="1162" font-family="sans-serif" font-size="29" letter-spacing="3" fill="#ffce7d">MEETINGS · LITERATURE · SERVICE</text></g>
+</svg>

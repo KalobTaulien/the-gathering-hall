@@ -3,7 +3,7 @@ import { recordSounds, TILE_STEP, WOOD_STEP } from './sounds.js';
 
 test.use({ viewport: { width: 1280, height: 850 }, deviceScaleFactor: 0.8 });
 
-test('walk both flights, browse the shop, inspect the pieces and return to the atrium', async ({
+test('walk upstairs, browse the shop, inspect the pieces and return to the atrium', async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -37,13 +37,7 @@ test('walk both flights, browse the shop, inspect the pieces and return to the a
   await page.keyboard.press('e');
   await walkUntil(page.getByRole('heading', { name: 'Shop stairs' }));
   await shot('stairs');
-  await button(/↓ Lower stairs/).click();
-  await walkUntil(page.getByRole('heading', { name: 'Lower level' }));
-  await expect(button(/Lower level · Locked/)).toBeVisible();
-  await page.keyboard.press('e');
-  await expect(page.getByText('The lower level is locked.')).toBeVisible();
-  await shot('locked');
-  await walkUntil(button(/↑ Shop stairs/), 's');
+  await expect(button(/↓ Lower stairs/)).toBeVisible();
   await button(/↑ Shop stairs/).click();
   await walkUntil(button(/Open C.A. Shop/));
   await shot('landing');

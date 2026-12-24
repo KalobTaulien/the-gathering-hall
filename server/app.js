@@ -1,3 +1,6 @@
+import { stat } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { canWalkBasement, inSpeakerRoom } from '../shared/basement.js';
 import express from 'express';
 import { createServer } from 'node:http';
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
@@ -31,6 +34,15 @@ export function createHallServer(config, env = process.env) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     next();
   });
+  // Optional runtime recording, outside the client build. No file means a silent room.
+  const recording = fileURLToPath(new URL('../recordings/speaker.mp3', import.meta.url));
+  app.get('/api/speaker', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const file = await stat(recording).catch(() => null);
+    if (!file?.isFile() || !file.size) return res.json({ version: null });
+    res.json({ version: file.mtimeMs, elapsed: Math.max(0, Date.now() - file.mtimeMs) });
+  });
+  app.get('/api/speaker.mp3', (req, res) => res.sendFile(recording, { cacheControl: false }));
   const httpServer = createServer(app);
   const allowedOrigins = env.APP_ORIGIN?.split(',').map((origin) => origin.trim());
   const io = new Server(httpServer, {
@@ -393,7 +405,7 @@ export function createHallServer(config, env = process.env) {
         guest.atriumSeat = null;
       } else {
         const position = atriumSeatPosition(data?.treeId, data?.index);
-        if (!position) return ack({ error: 'That reading seat does not exist.' });
+        if (!position) return ack({ error: 'That seat does not exist.' });
         if (
           [...guests.values()].some(
             (other) =>
@@ -418,12 +430,21 @@ export function createHallServer(config, env = process.env) {
         return;
       if (!position || !['x', 'z', 'yaw'].every((k) => Number.isFinite(position[k]))) return;
       const { x, z, yaw } = position;
-      if (Math.abs(x) > 17 || z < -20 || Math.abs(yaw) > 1000) return;
-      if (z > 22 && !canWalkExtension(x, z, 0, true, true)) return;
+      const basement = position.basement === true;
+      if (Math.abs(yaw) > 1000) return;
+      if (basement) {
+        if (!canWalkBasement(x, z, 0, true)) return;
+      } else {
+        if (Math.abs(x) > 17 || z < -20) return;
+        if (z > 22 && !canWalkExtension(x, z, 0)) return;
+      }
       const located = roomAt(config.meetings, x, z);
       if (located?.id !== (guest.roomId || undefined)) return;
-      const moved = x !== guest.position.x || z !== guest.position.z;
-      guest.position = { x, z, yaw };
+      const moved =
+        x !== guest.position.x ||
+        z !== guest.position.z ||
+        Boolean(guest.position.basement) !== basement;
+      guest.position = basement ? { x, z, yaw, basement } : { x, z, yaw };
       if (moved) updateNearby(guest);
       lastPosition = Date.now();
       socket.broadcast.volatile.emit('position', { id: guest.id, position: guest.position });
@@ -434,6 +455,8 @@ export function createHallServer(config, env = process.env) {
         meeting = guest && getMeeting(guest.roomId);
       if (!guest || (data?.roomId !== undefined && data.roomId !== guest.roomId))
         return ack({ error: 'Enter this space before joining audio.' });
+      if (inSpeakerRoom(guest.position))
+        return ack({ error: 'Hallway audio pauses in the speaker meeting.' });
       if (meeting?.zoomId)
         return ack({ error: 'Hall audio is only available in the hallway and voice rooms.' });
       const peers = meeting

@@ -15,7 +15,7 @@ import {
 } from '../shared/shop.js';
 import { buildDisplays, Pickup } from '../src/shop-items.js';
 
-test('both flights connect to the landing and only the upstairs door opens', () => {
+test('both flights connect to the landing and the shop key only opens the upper door', () => {
   const open = new Set();
   const walk = (x, z) => canWalk([], open, x, z);
   assert.equal(walk(0, 22.15), false);
