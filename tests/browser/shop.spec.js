@@ -71,8 +71,9 @@ test('walk both flights, browse the shop, inspect the pieces and return to the a
   await page.keyboard.press('Escape');
   await expect(pickup).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 850 });
+  await go('Medallions');
+  await expect(button(/Pickup · .+ Recovery Medallion/)).toBeVisible();
   for (const [department, sample] of [
-    ['Medallions', 'Medallion'],
     ['Pamphlets', 'Pamphlet'],
     ['Books', 'Book'],
     ['Misc items', 'Gift box'],

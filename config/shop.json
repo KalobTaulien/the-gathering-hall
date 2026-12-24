@@ -211,6 +211,84 @@
       "description": "The green Eternally Grateful Medallion is a memorial coin.\n\nThese beautiful coins were originally created to commemorate the passing of one of our members, many times gifted to the families. Today they are also carried, as a reminder, by those who know their lives were saved by the CA program.",
       "model": "/models/shop/medallions.glb#eternally-grateful-green",
       "shopifyUrl": "https://shop.ca.org/products/eternally-grateful-special-medallion"
+    },
+    {
+      "name": "Emerald Recovery Medallion (2 Years)",
+      "description": "A gold metal coin with emerald green enamel. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#emerald",
+      "shopifyUrl": "https://shop.ca.org/products/emerald-metal-recovery-medallions?variant=48451951395049"
+    },
+    {
+      "name": "Titanium Recovery Medallion (1 Year)",
+      "description": "A gold metal coin with steel blue enamel. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#titanium",
+      "shopifyUrl": "https://shop.ca.org/products/titanium-metal-recovery-medallions?variant=48451994190057"
+    },
+    {
+      "name": "Amethyst Recovery Medallion (8 Years)",
+      "description": "A gold metal coin with bright purple enamel. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#amethyst",
+      "shopifyUrl": "https://shop.ca.org/products/custom-metal-recovery-medallions-english?variant=48451790602473"
+    },
+    {
+      "name": "Black Recovery Medallion (2 Years)",
+      "description": "A gold metal coin with black enamel. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#black",
+      "shopifyUrl": "https://shop.ca.org/products/black-metal-recovery-medallions?variant=48451859448041"
+    },
+    {
+      "name": "Ocean Breeze Recovery Medallion (13 Years)",
+      "description": "A gold metal coin with ocean blue enamel. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#ocean-breeze",
+      "shopifyUrl": "https://shop.ca.org/products/ocean-breeze-metal-recovery-medallions?variant=48451976364265"
+    },
+    {
+      "name": "Camouflage Recovery Medallion (12 Years)",
+      "description": "A gold metal coin with black enamel and a camouflage border. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#camouflage",
+      "shopifyUrl": "https://shop.ca.org/products/camouflage-metal-recovery-medallions?variant=48451868950761"
+    },
+    {
+      "name": "Crimson Recovery Medallion (3 Years)",
+      "description": "A gold metal coin with crimson enamel. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#crimson",
+      "shopifyUrl": "https://shop.ca.org/products/crimson-metal-recovery-medallions?variant=48451939434729"
+    },
+    {
+      "name": "Pink Recovery Medallion (8 Years)",
+      "description": "A gold metal coin with pink enamel. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#pink",
+      "shopifyUrl": "https://shop.ca.org/products/pink-metal-recovery-medallions?variant=48451987276009"
+    },
+    {
+      "name": "Orange Recovery Medallion (20 Years)",
+      "description": "A gold metal coin with orange enamel and a black border. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#orange",
+      "shopifyUrl": "https://shop.ca.org/products/orange-metal-recovery-medallions?variant=48451983835369"
+    },
+    {
+      "name": "Violet Recovery Medallion (4 Years)",
+      "description": "A gold metal coin with violet enamel. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#violet",
+      "shopifyUrl": "https://shop.ca.org/products/violet-metal-recovery-medallions?variant=48451998286057"
+    },
+    {
+      "name": "Red Recovery Medallion (10 Years)",
+      "description": "A gold metal coin with deep red enamel. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#red",
+      "shopifyUrl": "https://shop.ca.org/products/red-metal-recovery-medallions?variant=48451990814953"
+    },
+    {
+      "name": "Green Recovery Medallion (14 Years)",
+      "description": "A gold metal coin with green enamel. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#green",
+      "shopifyUrl": "https://shop.ca.org/products/green-metal-recovery-medallions?variant=48451960340713"
+    },
+    {
+      "name": "Blue Recovery Medallion (10 Years)",
+      "description": "A gold metal coin with bright blue enamel. The C.A. logo and the year in Roman numerals are on the front, and the Serenity Prayer is on the back. Available in years 1 through 50, in English or French.\n\n## Important\n\nC.A. Medallions are custom created when you place your order. On average it will take 7 to 10 working days to create and ship out. *Medallions are shipped directly from the vendor to US and Canadian addresses*. Medallions ordered for overseas shipping will be delivered to CAWSO and we will ship them to you.\n\nOn average it takes 7 to 10 working days for the Medallions to be created and shipped, shipping times will vary.\n\nThese items are NOT carried IN stock. We apologize for any inconvenience this may cause.",
+      "model": "/models/shop/recovery-medallions.glb#blue",
+      "shopifyUrl": "https://shop.ca.org/products/blue-metal-recovery-medallions?variant=48451864592617"
     }
   ],
   "pamphlets": [],
